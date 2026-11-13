@@ -1,0 +1,141 @@
+package com.github.cocosoys.mc.soyspay;
+
+import com.github.cocosoys.mc.soyshttpovermc.api.SoysExpansion;
+import com.github.cocosoys.mc.soyshttpovermc.api.SoysHttpOverMcApi;
+import com.github.cocosoys.mc.soyspay.channel.ChannelContext;
+import com.github.cocosoys.mc.soyspay.channel.ChannelManager;
+import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayAdminController;
+import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayController;
+import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayNotifyController;
+import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayConfigController;
+import com.github.cocosoys.mc.soyspay.spring.impl.ErpOrderServiceImpl;
+import com.github.cocosoys.mc.soyspay.spring.impl.PayOrderServiceImpl;
+import com.github.cocosoys.mc.soyspay.spring.impl.SoysPayConfigServiceImpl;
+import com.github.cocosoys.mc.soyspay.spring.service.ErpOrderService;
+import com.github.cocosoys.mc.soyspay.spring.service.PayOrderService;
+import com.github.cocosoys.mc.soyspay.store.OrderStore;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * SOYSPay 的 SOYSHTTPOverMC 扩展定义。
+ *
+ * <p>继承 {@link SoysExpansion}：在 {@code SOYSPay#onEnable()} 中经 {@code register()} 注册后，
+ * 框架自动完成端点注册、页面托管（{@code dist/} → {@code /web/plugins/SOYSPay}）、CORS 与卸载。</p>
+ *
+ * <p>分层装配：{@code store/channel}（基础设施）→ {@code spring.impl.PayOrderServiceImpl}
+ * （业务实现）→ {@code spring.controller.SoysPayController}（注解映射与委托），
+ * 控制器与页面资源由 {@link #buildControllers()} 与 {@link #resourceRoot()} 注册。</p>
+ */
+public final class SoysPayExpansion extends SoysExpansion {
+
+    /** 订单存储（磁盘 + 内存缓存，基础设施层）。 */
+    private final OrderStore orderStore = new OrderStore();
+    /** 支付渠道注册表（默认含 Mock 渠道，基础设施层）。 */
+    private final ChannelManager channelManager = new ChannelManager();
+    /** 收款订单服务（业务实现层）。 */
+    private final PayOrderService payOrderService = new PayOrderServiceImpl(orderStore, channelManager);
+    /** ERP 管理面服务（业务实现层，订单查询/关单/统计/渠道配置）。 */
+    private final ErpOrderService erpOrderService = new ErpOrderServiceImpl(orderStore, channelManager);
+    /** 业务端点控制器（注解映射与委托）。 */
+    private final SoysPayController controller = new SoysPayController(payOrderService);
+    /** ERP 管理面端点控制器（注解映射与委托）。 */
+    private final SoysPayAdminController adminController = new SoysPayAdminController(erpOrderService);
+    /** 渠道回调控制器（匿名入口，验签在适配器内）。 */
+    private final SoysPayNotifyController notifyController = new SoysPayNotifyController(payOrderService);
+
+    /** 模块唯一标识，同时用于页面 tag 与卸载。 */
+    @Override
+    public String getIdentifier() {
+        return "soyspay";
+    }
+
+    @Override
+    public String getAuthor() {
+        return "cocosoys";
+    }
+
+    @Override
+    public String getVersion() {
+        return "1.0-SNAPSHOT";
+    }
+
+    /** 前端资源根：自动托管 jar 内 {@code dist/}（或磁盘 {@code plugins/SOYSPay/dist/}），前缀 /web/plugins/SOYSPay。 */
+    @Override
+    protected String resourceRoot() {
+        return "dist";
+    }
+
+    /**
+     * 待注册的端点实例：业务控制器（自动挂 {@code /api/plugins/SOYSPay} 前缀，
+     * 前缀取 plugin.yml 插件名，注意大小写）。
+     */
+    @Override
+    protected List<Object> buildControllers() {
+        return Arrays.asList(this, controller, adminController, notifyController,
+                new SoysPayConfigController(new SoysPayConfigServiceImpl(this)));
+    }
+
+    /**
+     * 注册回调：装载配置并应用到运行时。
+     * 真实聚合商在此追加一行工厂注册：
+     * {@code channelManager.registerFactory("shouqianba", (cfg, ctx) -> new ShouqianbaAdapter(cfg, ctx));}
+     */
+    @Override
+    public boolean onRegister() {
+        reloadConfig();
+        return true;
+    }
+
+    /**
+     * 重新装载 config.yml 并应用到运行时：先把磁盘改动刷入内存（Spigot 默认不自动重读），
+     * 再注入 notify 回调基础地址、重装渠道、刷新订单有效期。
+     *
+     * <p>供 {@link #onRegister()} 与配置文件保存后的热重载调用。配置菜单保存整份文件后，
+     * 经此方法让 notify 地址 / 订单有效期 / 渠道立即生效（插件级开关仍建议重启）。</p>
+     */
+    public void reloadConfig() {
+        Plugin owner = getOwner();
+        SoysHttpOverMcApi api = getApi();
+        if (owner == null || api == null) {
+            return;
+        }
+        // 先把磁盘上的 config.yml 改动刷回内存（JavaPlugin.reloadConfig 重读 dataFolder 下的 config.yml）
+        if (owner instanceof JavaPlugin) {
+            ((JavaPlugin) owner).reloadConfig();
+        }
+        String publicBase = owner.getConfig().getString("notify.public-base-url", "");
+        ChannelContext ctx = new ChannelContext(api.getHttpClient(), api.getToolkit(),
+                owner.getName(), publicBase);
+        channelManager.reload(owner.getConfig(), ctx);
+        // 订单有效期从 config.yml 注入
+        long expireSec = owner.getConfig().getLong("order.expire-seconds", 600);
+        orderStore.setExpireSeconds(expireSec);
+    }
+
+    /** 允许跨域（本地联调/收银台同源 fetch 通常不需，但放开便于外部调用）。 */
+    @Override
+    protected CorsSpec[] cors() {
+        return new CorsSpec[]{
+                new CorsSpec("/api/plugins/SOYSPay", "*", "GET,POST,OPTIONS", "*", false)
+        };
+    }
+
+    /** 便于其它扩展在运行时注册真实渠道（如收钱吧/拉卡拉/汇付）。 */
+    public ChannelManager channelManager() {
+        return channelManager;
+    }
+
+    /** 便于测试/运维直接访问订单存储。 */
+    public OrderStore orderStore() {
+        return orderStore;
+    }
+
+    /** ERP 管理面服务（供 SoysPayErpExpansion 组装控制器）。 */
+    public ErpOrderService erpOrderService() {
+        return erpOrderService;
+    }
+}

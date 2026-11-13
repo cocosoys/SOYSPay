@@ -1,0 +1,31 @@
+﻿# SOYSPay 配置文件
+# 修改渠道配置后执行 /soyshttp reload 或重启生效。
+
+notify:
+  # 聚合商异步回调使用的公网基础地址（聚合商基本强制 HTTPS 且需公网可达）。
+  # 留空 = 自动使用网关对外地址：<scheme>://<host>[:port]/api/plugins/SOYSPay
+  # 配置后回调地址 = <public-base-url>/notify/<channel>（如 https://pay.example.com/notify/shouqianba）
+  public-base-url: ""
+
+order:
+  # 收款订单 / 二维码有效期（秒）；超时未支付自动失效
+  expire-seconds: 600
+
+channels:
+  # 模拟渠道（开发联调，不产生真实资金），关闭后下单必须指定真实渠道
+  mock:
+    enabled: true
+    type: mock
+    name: "模拟支付（开发联调）"
+
+  # 真实聚合商骨架示例。
+  # 选定厂商后：填 type / merchant-no / app-key / prepay-url，并在
+  # SoysPayExpansion 中调用 channelManager.registerFactory("<type>", ...) 注册其适配器工厂，
+  # 适配器只需继承 HttpChannelAdapter 并实现"拼参数 / 解响应 / 验签 / 解析回调"。
+  example:
+    enabled: false
+    type: example
+    name: "示例聚合商"
+    merchant-no: ""
+    app-key: ""
+    prepay-url: ""

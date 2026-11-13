@@ -1,0 +1,37 @@
+name: SOYSPay
+version: '${project.version}'
+main: com.github.cocosoys.mc.soyspay.SOYSPay
+depend: [SOYSHTTPOverMC]
+softdepend: [MCERP]
+api-version: 1.12
+permissions:
+  soyspay.order.create:
+    description: 创建收款订单（操作员下单）
+    default: op
+  soyspay.order.list:
+    description: 收款订单分页查询（ERP 管理面）
+    default: op
+  soyspay.order.query:
+    description: 收款订单详情查看
+    default: op
+  soyspay.order.close:
+    description: 关闭待支付订单
+    default: op
+  soyspay.order.sync:
+    description: 向渠道主动查单同步状态
+    default: op
+  soyspay.channel.list:
+    description: 支付渠道配置清单
+    default: op
+  soyspay.channel.edit:
+    description: 修改支付渠道配置
+    default: op
+  soyspay.erp.config.list:
+    description: 配置文件清单
+    default: op
+  soyspay.erp.config.query:
+    description: 读取插件配置文件
+    default: op
+  soyspay.erp.config.edit:
+    description: 修改插件配置文件
+    default: op

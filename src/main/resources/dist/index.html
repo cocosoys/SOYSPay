@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOYSPay · 客户入口</title>
+<!--
+  客户侧命名空间入口（构建产物中由 scripts/sync-dist.js 复制为 dist/index.html）。
+  与 ERP 管理台完全隔离：
+    · 本页不引用任何管理台 chunk / 组件 / 登录态；
+    · 本页不出现管理台命名空间的链接（连注释里也不写，避免暴露后台地址）；
+    · 只依赖同目录下的 pay.html 与 __SOYS_CONTEXT__.js（均为相对路径，
+      绕过 ContractInjector.maybeRewriteHtml 的绝对前缀改写）。
+  面向外部客户，无需登录：商户在管理台生成交易码后，把交易码或收银台链接交给客户。
+-->
+<script src="./__SOYS_CONTEXT__.js"></script>
+<style>
+  :root { --bg:#0a0e17; --panel:#121826; --line:#1f2a3d; --cyan:#22d3ee; --mag:#e879f9; --txt:#e5edf7; --mut:#7d8aa3; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+         background:radial-gradient(1000px 520px at 50% -10%, rgba(34,211,238,.12), transparent), var(--bg);
+         color:var(--txt); display:flex; align-items:center; justify-content:center; padding:32px; }
+  .card { width:100%; max-width:460px; background:var(--panel); border:1px solid var(--line);
+          border-radius:16px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.45); }
+  .brand { font-size:13px; letter-spacing:2px; color:var(--mut); text-transform:uppercase; }
+  h1 { margin:8px 0 4px; font-size:24px; font-weight:700; }
+  h1 span { color:var(--cyan); }
+  .desc { margin:0 0 22px; font-size:13px; color:var(--mut); line-height:1.7; }
+  label { display:block; font-size:12px; color:var(--mut); margin-bottom:8px; }
+  .row { display:flex; gap:8px; }
+  input { flex:1; min-width:0; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
+          background:#0c1220; color:var(--txt); font-size:14px; outline:none; }
+  input:focus { border-color:var(--cyan); }
+  input::placeholder { color:#4d5a70; }
+  button { padding:12px 18px; border:none; border-radius:10px; cursor:pointer; font-size:14px; font-weight:700;
+           color:#04121a; background:linear-gradient(90deg,var(--cyan),var(--mag)); white-space:nowrap; }
+  button:hover { filter:brightness(1.08); }
+  .err { color:#fb7185; font-size:12px; min-height:18px; margin-top:10px; }
+  .divider { height:1px; background:var(--line); margin:22px 0 16px; }
+  .note { font-size:12px; color:var(--mut); line-height:1.75; }
+  .note b { color:var(--txt); font-weight:600; }
+  .foot { margin-top:18px; font-size:11px; color:#4d5a70; text-align:center; letter-spacing:1px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">SOYSPay · Customer</div>
+    <h1>SOY<span>Pay</span> 收银入口</h1>
+    <p class="desc">输入商户提供的交易码，进入收银台完成支付。本页面向客户开放，无需登录。</p>
+
+    <label for="orderNo">交易码</label>
+    <div class="row">
+      <input id="orderNo" type="text" autocomplete="off" placeholder="例如 PAY-20261111-XXXXXX" />
+      <button id="go">进入收银台</button>
+    </div>
+    <div class="err" id="err"></div>
+
+    <div class="divider"></div>
+    <div class="note">
+      没有交易码？请向商户索取 <b>交易码</b> 或 <b>收银台链接</b>。<br>
+      订单由商户在收款管理后台生成，生成后即可在此扫码支付；支付结果以收银台显示为准。
+    </div>
+    <div class="foot">客户页面命名空间 · 与管理后台相互独立</div>
+  </div>
+
+<script>
+(function () {
+  var input = document.getElementById('orderNo');
+  var go = document.getElementById('go');
+  var err = document.getElementById('err');
+
+  function payUrl(orderNo) {
+    return './pay.html?order=' + encodeURIComponent(orderNo);
+  }
+  function open(orderNo) {
+    var code = String(orderNo || '').trim();
+    if (!code) {
+      err.textContent = '请先输入交易码';
+      input.focus();
+      return;
+    }
+    window.location.href = payUrl(code);
+  }
+
+  go.addEventListener('click', function () { open(input.value); });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { open(input.value); }
+  });
+  input.addEventListener('input', function () { err.textContent = ''; });
+
+  // 商户直接把 ?order=xxx 发给客户时，自动落到收银台
+  var m = window.location.search.match(/[?&]order=([^&]+)/);
+  if (m) {
+    var code = decodeURIComponent(m[1]);
+    input.value = code;
+    window.location.replace(payUrl(code));
+  }
+})();
+</script>
+</body>
+</html>
