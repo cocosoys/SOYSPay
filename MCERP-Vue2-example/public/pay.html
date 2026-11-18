@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOYSPay · 收银台</title>
+    <!--
+      客户扫码页（公开访问，不需要 ERP 登录态）——刻意保留为独立静态页而不是 .vue：
+      它面向外部客户，不能要求 MCERP-Vue2-example 那套登录/token 上下文。
+      产物通过 public/ 直通到 dist 根，因此与模块页面同包发布（不会被打包遗漏）。
+
+      契约：SOYS ContractInjector 会把 __SOYS_CONTEXT__.js 的占位符替换为当前服务器的
+      环境原语（scheme/host/port/apiFullPrefix/...），这里按 apiFullPrefix 拼 API 根，
+      换服务器或改 api-prefix 都无需改本页。
+    -->
+    <script src="./__SOYS_CONTEXT__.js"></script>
+    <style>
+        :root { --bg:#0a0e17; --panel:#121826; --line:#1f2a3d; --cyan:#22d3ee; --mag:#e879f9; --txt:#e5edf7; --mut:#7d8aa3; --ok:#34d399; --warn:#fbbf24; }
+        * { box-sizing: border-box; }
+        body { margin:0; min-height:100vh; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+               background: radial-gradient(1000px 500px at 50% -10%, rgba(34,211,238,.12), transparent), var(--bg);
+               color:var(--txt); display:flex; align-items:center; justify-content:center; padding:32px; }
+        .card { width:100%; max-width:420px; background:var(--panel); border:1px solid var(--line); border-radius:16px;
+                padding:26px; box-shadow:0 20px 60px rgba(0,0,0,.45); text-align:center; }
+        h1 { margin:0 0 2px; font-size:20px; }
+        h1 span { color:var(--cyan); }
+        .amount { font-size:40px; font-weight:700; margin:14px 0 2px; color:var(--mag); letter-spacing:1px; }
+        .amount small { font-size:18px; color:var(--mut); margin-right:4px; }
+        .meta { color:var(--mut); font-size:13px; line-height:1.7; margin:8px 0 16px; }
+        .meta b { color:var(--txt); font-weight:600; }
+        .qr { width:200px; height:200px; margin:6px auto 10px; border-radius:14px; background:#0c1220;
+              border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
+              color:var(--mut); font-size:12px; padding:10px; word-break:break-all; }
+        .qr.ok { border-color:var(--ok); color:var(--ok); }
+        .status { display:inline-block; padding:5px 12px; border-radius:999px; font-size:13px; font-weight:600; margin:6px 0 14px; }
+        .status.PENDING { background:rgba(251,191,36,.14); color:var(--warn); }
+        .status.PAID { background:rgba(52,211,153,.16); color:var(--ok); }
+        button { width:100%; padding:13px; border:none; border-radius:10px; cursor:pointer; font-size:15px; font-weight:600;
+                 color:#04121a; background:linear-gradient(90deg,var(--cyan),var(--mag)); transition:.15s; }
+        button:hover { filter:brightness(1.08); }
+        button:disabled { opacity:.55; cursor:not-allowed; }
+        .note { color:var(--mut); font-size:12px; margin-top:14px; line-height:1.6; }
+        .paid-banner { display:none; margin-top:10px; padding:12px; border-radius:10px; background:rgba(52,211,153,.12);
+                       color:var(--ok); font-size:14px; }
+        .err { color:#fb7185; font-size:13px; min-height:16px; margin-top:10px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>SOY<span>Pay</span> 收银台</h1>
+        <div class="amount" id="amount"><small>¥</small>--</div>
+        <div class="meta" id="meta">加载中…</div>
+
+        <div class="status PENDING" id="status">PENDING</div>
+
+        <div class="qr" id="qr">收款二维码（模拟环境）</div>
+
+        <button id="payBtn">模拟支付</button>
+        <div class="paid-banner" id="banner">✅ 支付成功，可关闭本页</div>
+        <div class="err" id="err"></div>
+
+        <div class="note" id="note">
+            Mock 渠道：点击“模拟支付”等价于渠道异步回调，后端将订单推进为 PAID。<br>
+            真实聚合商接入后，此处二维码将编码其支付页 URL，由客户在支付 App 内扫码完成。
+        </div>
+    </div>
+
+    <script>
+        // 契约缺失即视为部署错误（不静默落到错误的 API 前缀）
+        const CTX = (typeof window !== 'undefined') ? window.SOYS_CONTEXT : null
+        const API = CTX && CTX.apiFullPrefix ? CTX.apiFullPrefix : null
+
+        const params = new URLSearchParams(location.search)
+        const orderNo = params.get('order')
+        const els = {
+            amount: document.getElementById('amount'),
+            meta: document.getElementById('meta'),
+            status: document.getElementById('status'),
+            qr: document.getElementById('qr'),
+            payBtn: document.getElementById('payBtn'),
+            banner: document.getElementById('banner'),
+            err: document.getElementById('err'),
+            note: document.getElementById('note')
+        }
+
+        if (!API) {
+            els.meta.textContent = '契约未注入：__SOYS_CONTEXT__.js 缺失或未由 SOYS 托管层伺服'
+            els.payBtn.disabled = true
+        } else if (!orderNo) {
+            els.meta.textContent = '缺少订单参数 order'
+            els.payBtn.disabled = true
+        }
+
+        let timer = null
+
+        function fmt(n) { return (Number(n) || 0).toFixed(2) }
+
+        async function load() {
+            if (!API || !orderNo) return
+            try {
+                const res = await fetch(API + '/order/' + encodeURIComponent(orderNo))
+                const json = await res.json()
+                if (json.code !== 200 || !json.data) {
+                    els.meta.textContent = '订单不存在或加载失败'
+                    els.payBtn.disabled = true
+                    return
+                }
+                const d = json.data
+                els.amount.innerHTML = '<small>¥</small>' + fmt(d.amount)
+                els.meta.innerHTML = '收款方：<b>' + escapeHtml(d.payee) + '</b><br>' +
+                    '中间账户：<b>' + escapeHtml(d.intermediary || '—') + '</b><br>' +
+                    '渠道：<b>' + escapeHtml(d.channel) + '</b>　交易码：<b>' + escapeHtml(d.orderNo) + '</b>'
+                setStatus(d.status)
+                if (d.status === 'PAID') stopPolling()
+            } catch (e) {
+                els.err.textContent = '加载异常：' + e.message
+            }
+        }
+
+        function setStatus(s) {
+            els.status.className = 'status ' + s
+            els.status.textContent = s
+            if (s === 'PAID') {
+                els.qr.className = 'qr ok'
+                els.qr.textContent = '已支付'
+                els.payBtn.disabled = true
+                els.banner.style.display = 'block'
+            }
+        }
+
+        els.payBtn.addEventListener('click', async () => {
+            if (!API || !orderNo) return
+            els.payBtn.disabled = true
+            els.err.textContent = ''
+            try {
+                const res = await fetch(API + '/mock/pay/' + encodeURIComponent(orderNo), { method: 'GET' })
+                const json = await res.json()
+                if (json.code === 200) {
+                    setStatus('PAID')
+                    stopPolling()
+                } else {
+                    els.err.textContent = '支付失败：' + (json.msg || '未知')
+                    els.payBtn.disabled = false
+                }
+            } catch (e) {
+                els.err.textContent = '请求异常：' + e.message
+                els.payBtn.disabled = false
+            }
+        })
+
+        function startPolling() { timer = setInterval(load, 1500) }
+        function stopPolling() { if (timer) { clearInterval(timer); timer = null } }
+
+        function escapeHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+                { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+            ))
+        }
+
+        load()
+        startPolling()
+    </script>
+</body>
+</html>
