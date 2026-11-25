@@ -6,7 +6,7 @@
     <title>SOYSPay · 收银台</title>
     <!--
       客户扫码页（公开访问，不需要 ERP 登录态）——刻意保留为独立静态页而不是 .vue：
-      它面向外部客户，不能要求 MCERP-Vue2-example 那套登录/token 上下文。
+      它面向外部客户，不能要求 web/ 管理台那套登录/token 上下文。
       产物通过 public/ 直通到 dist 根，因此与模块页面同包发布（不会被打包遗漏）。
 
       契约：SOYS ContractInjector 会把 __SOYS_CONTEXT__.js 的占位符替换为当前服务器的
