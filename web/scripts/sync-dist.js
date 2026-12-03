@@ -29,6 +29,13 @@ const ERP_EXCLUDE = new Set([
   'shop.html', 'shop.html.gz'
 ])
 
+/**
+ * 客户专用静态资源目录（背景图等）：
+ * public/customer/** → dist/customer/**（构建直通）→ src/main/resources/dist/customer/**。
+ * 同样绝不进入 erp-dist。
+ */
+const CUSTOMER_ASSET_DIR = 'customer'
+
 /** 客户命名空间只保留这些顶层静态文件（不含任何 webpack chunk / 管理台资源）。 */
 const CUSTOMER_WHITELIST = [
   'pay.html', 'pay.html.gz',
@@ -83,6 +90,7 @@ resetDir(erpTarget)
 let erpCount = 0
 for (const rel of all) {
   if (ERP_EXCLUDE.has(rel)) continue
+  if (rel === CUSTOMER_ASSET_DIR || rel.startsWith(CUSTOMER_ASSET_DIR + '/')) continue
   put(path.join(buildDir, rel), path.join(erpTarget, rel))
   erpCount++
 }
@@ -102,11 +110,27 @@ if (names.has('shop.html.gz')) {
   customerCount++
 }
 
+// 2.1) 客户专用素材目录（递归；图片不再 gzip）
+const customerAssetSrc = path.join(buildDir, CUSTOMER_ASSET_DIR)
+if (fs.existsSync(customerAssetSrc)) {
+  const assetFiles = relativeFiles(customerAssetSrc, CUSTOMER_ASSET_DIR)
+  for (const rel of assetFiles) {
+    put(path.join(buildDir, rel), path.join(customerTarget, rel))
+    customerCount++
+  }
+}
+
 // 3) 隔离自检：客户命名空间不得残留任何管理台 chunk 或 ERP 命名空间引用
 const customerFiles = relativeFiles(customerTarget, '')
 const leakedAssets = customerFiles.filter(f => f.indexOf('static/') === 0)
 if (leakedAssets.length) {
   console.error('[sync-dist] 隔离失败：客户命名空间残留管理台资源 ' + leakedAssets.length + ' 个（如 ' + leakedAssets[0] + '）')
+  process.exit(1)
+}
+const erpFiles = relativeFiles(erpTarget, '')
+const leakedCustomerDir = erpFiles.filter(f => f === CUSTOMER_ASSET_DIR || f.startsWith(CUSTOMER_ASSET_DIR + '/'))
+if (leakedCustomerDir.length) {
+  console.error('[sync-dist] 隔离失败：ERP 命名空间残留客户素材目录 ' + leakedCustomerDir.length + ' 个（如 ' + leakedCustomerDir[0] + '）')
   process.exit(1)
 }
 const customerIndex = fs.readFileSync(path.join(customerTarget, 'index.html'), 'utf8')

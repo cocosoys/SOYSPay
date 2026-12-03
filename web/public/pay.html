@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>SOYSPay · 收银台</title>
     <!--
       客户扫码页（公开访问，不需要 ERP 登录态）——刻意保留为独立静态页而不是 .vue：
@@ -12,71 +12,424 @@
       契约：SOYS ContractInjector 会把 __SOYS_CONTEXT__.js 的占位符替换为当前服务器的
       环境原语（scheme/host/port/apiFullPrefix/...），这里按 apiFullPrefix 拼 API 根，
       换服务器或改 api-prefix 都无需改本页。
+
+      视觉：电竞霓虹方向（V2 高保真版）。背景为生成的纯氛围底板 customer/bg-pay.jpg，
+      所有文字、切角边框、按钮、扫描线与动效均为真实 DOM/CSS。
     -->
     <script src="./__SOYS_CONTEXT__.js"></script>
     <style>
-        :root { --bg:#0a0e17; --panel:#121826; --line:#1f2a3d; --cyan:#22d3ee; --mag:#e879f9; --txt:#e5edf7; --mut:#7d8aa3; --ok:#34d399; --warn:#fbbf24; }
-        * { box-sizing: border-box; }
-        body { margin:0; min-height:100vh; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
-               background: radial-gradient(1000px 500px at 50% -10%, rgba(34,211,238,.12), transparent), var(--bg);
-               color:var(--txt); display:flex; align-items:center; justify-content:center; padding:32px; }
-        .card { width:100%; max-width:420px; background:var(--panel); border:1px solid var(--line); border-radius:16px;
-                padding:26px; box-shadow:0 20px 60px rgba(0,0,0,.45); text-align:center; }
-        h1 { margin:0 0 2px; font-size:20px; }
-        h1 span { color:var(--cyan); }
-        .amount { font-size:40px; font-weight:700; margin:14px 0 2px; color:var(--mag); letter-spacing:1px; }
-        .amount small { font-size:18px; color:var(--mut); margin-right:4px; }
-        .meta { color:var(--mut); font-size:13px; line-height:1.7; margin:8px 0 16px; }
-        .meta b { color:var(--txt); font-weight:600; }
-        .qr { width:200px; height:200px; margin:6px auto 10px; border-radius:14px; background:#0c1220;
-              border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
-              color:var(--mut); font-size:12px; padding:10px; word-break:break-all; }
-        .qr.ok { border-color:var(--ok); color:var(--ok); }
-        .status { display:inline-block; padding:5px 12px; border-radius:999px; font-size:13px; font-weight:600; margin:6px 0 14px; }
-        .status.PENDING { background:rgba(251,191,36,.14); color:var(--warn); }
-        .status.PAID { background:rgba(52,211,153,.16); color:var(--ok); }
-        button { width:100%; padding:13px; border:none; border-radius:10px; cursor:pointer; font-size:15px; font-weight:600;
-                 color:#04121a; background:linear-gradient(90deg,var(--cyan),var(--mag)); transition:.15s; }
-        button:hover { filter:brightness(1.08); }
-        button:disabled { opacity:.55; cursor:not-allowed; }
-        .note { color:var(--mut); font-size:12px; margin-top:14px; line-height:1.6; }
-        .paid-banner { display:none; margin-top:10px; padding:12px; border-radius:10px; background:rgba(52,211,153,.12);
-                       color:var(--ok); font-size:14px; }
-        .err { color:#fb7185; font-size:13px; min-height:16px; margin-top:10px; }
+        :root {
+            --bg:#04070f;
+            --cyan:#35e0ff;
+            --cyan-soft:#8ff1ff;
+            --blue:#2b6bff;
+            --mag:#ff4d9d;
+            --violet:#8b5cf6;
+            --ok:#34e0a1;
+            --warn:#fbbf24;
+            --danger:#ff6b8b;
+            --txt:#eaf6ff;
+            --mut:#8ea3c8;
+            --cut:22px;
+            --font-cn:"PingFang SC","Microsoft YaHei","Source Han Sans SC","Segoe UI",-apple-system,sans-serif;
+            --font-num:"Bahnschrift","DIN Alternate","Roboto Condensed","Consolas","SF Mono",Menlo,monospace;
+        }
+        * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        html,body { margin:0; padding:0; }
+        body {
+            min-height:100vh;
+            min-height:100dvh;
+            font-family:var(--font-cn);
+            color:var(--txt);
+            background:
+                radial-gradient(1100px 700px at 10% -8%, rgba(53,224,255,.16), transparent 60%),
+                radial-gradient(1050px 780px at 108% 106%, rgba(255,77,157,.18), transparent 60%),
+                var(--bg);
+            display:flex; justify-content:center;
+        }
+
+        .frame {
+            position:relative; z-index:1;
+            width:100%; max-width:460px;
+            min-height:100vh; min-height:100dvh;
+            display:flex; flex-direction:column; overflow:hidden;
+            border:1.5px solid transparent;
+            background:
+                linear-gradient(rgba(5,9,20,.25), rgba(5,9,20,.25)) padding-box,
+                linear-gradient(166deg, rgba(140,245,255,.9) 0%, rgba(120,90,255,.45) 38%, rgba(255,90,170,.9) 100%) border-box;
+            box-shadow:0 0 40px rgba(150,70,220,.22), inset 0 0 70px rgba(30,40,100,.26);
+            transition:border-color .4s;
+        }
+        .frame[data-status="PAID"] {
+            background:
+                linear-gradient(rgba(6,18,16,.3), rgba(6,18,16,.3)) padding-box,
+                linear-gradient(166deg, rgba(140,255,220,.9), rgba(52,224,161,.4) 45%, rgba(53,224,255,.7)) border-box;
+        }
+        .frame[data-status="EXPIRED"], .frame[data-status="CLOSED"] {
+            background:
+                linear-gradient(rgba(10,13,22,.4), rgba(10,13,22,.4)) padding-box,
+                linear-gradient(166deg, rgba(160,172,196,.55), rgba(110,120,150,.35) 45%, rgba(150,162,190,.4)) border-box;
+        }
+        @media (min-width:520px) {
+            body { padding:28px 16px; align-items:center; }
+            .frame {
+                min-height:calc(100vh - 56px);
+                min-height:calc(100dvh - 56px);
+                max-height:940px;
+                border-radius:36px;
+                border-width:2px;
+            }
+        }
+
+        .bg {
+            position:absolute; inset:-3%; z-index:0; pointer-events:none;
+            background:url("./customer/bg-pay.jpg") center 46%/cover no-repeat;
+            animation:bgDrift 30s ease-in-out infinite alternate;
+        }
+        .scrim {
+            position:absolute; inset:0; z-index:1; pointer-events:none;
+            background:
+                linear-gradient(180deg,
+                    rgba(4,7,15,.52) 0%,
+                    rgba(4,7,15,.14) 20%,
+                    rgba(4,7,15,.26) 46%,
+                    rgba(4,7,15,.72) 72%,
+                    rgba(4,7,15,.95) 100%);
+        }
+        @keyframes bgDrift {
+            from { transform:scale(1.03) translate3d(0,0,0); }
+            to   { transform:scale(1.09) translate3d(.6%,-.5%,0); }
+        }
+
+        .screen {
+            position:relative; z-index:2; flex:1;
+            display:flex; flex-direction:column;
+            padding:22px 26px calc(20px + env(safe-area-inset-bottom));
+            overflow-y:auto; scrollbar-width:none;
+        }
+        .screen::-webkit-scrollbar { display:none; }
+
+        .rise { opacity:0; animation:rise .72s cubic-bezier(.22,.9,.3,1) forwards; }
+        .d1 { animation-delay:.06s; } .d2 { animation-delay:.16s; }
+        .d3 { animation-delay:.26s; } .d4 { animation-delay:.36s; } .d5 { animation-delay:.46s; }
+        @keyframes rise { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+
+        /* 顶部 HUD 状态牌：宽幅折线机甲边框（上沿两翼内收、下沿中岛下沉） */
+        .hud-shell {
+            position:relative;
+            padding:1.5px;
+            filter:drop-shadow(0 0 14px rgba(90,140,255,.35));
+            clip-path:polygon(0 0, 100% 0,
+                              100% 58%, 90.5% 58%, 88% 100%, 12% 100%, 9.5% 58%, 0 58%);
+            background:linear-gradient(90deg, rgba(53,224,255,.9) 0%, rgba(90,110,255,.32) 24%, rgba(90,110,255,.32) 76%, rgba(255,77,157,.9) 100%);
+        }
+        .hud {
+            position:relative; overflow:hidden;
+            height:52px; display:flex; align-items:center; justify-content:center; gap:10px;
+            clip-path:polygon(0 0, 100% 0,
+                              100% 58%, 90.5% 58%, 88% 100%, 12% 100%, 9.5% 58%, 0 58%);
+            background-color:rgba(10,18,42,.92);
+            background-image:
+                repeating-linear-gradient(115deg, rgba(143,241,255,.55) 0 2px, transparent 2px 8px),
+                repeating-linear-gradient(115deg, rgba(255,120,190,.55) 0 2px, transparent 2px 8px),
+                linear-gradient(90deg, rgba(53,224,255,.16), rgba(12,22,50,.92) 26%, rgba(12,22,50,.92) 74%, rgba(255,77,157,.16));
+            background-repeat:no-repeat, no-repeat, no-repeat;
+            background-size:42px 9px, 42px 9px, 100% 100%;
+            background-position:24px 58%, calc(100% - 24px) 58%, 0 0;
+            font-size:18px; font-weight:800; letter-spacing:3px; color:#f2f8ff;
+            white-space:nowrap;
+        }
+        .hud::before {
+            content:""; position:absolute; left:14%; right:14%; top:0; height:1px;
+            background:linear-gradient(90deg, transparent, rgba(180,245,255,.85), transparent);
+        }
+        .hud::after {
+            content:""; position:absolute; top:0; bottom:0; width:38%; left:-50%;
+            background:linear-gradient(100deg, transparent, rgba(255,255,255,.14), transparent);
+            transform:skewX(-18deg); animation:hudScan 4.6s ease-in-out infinite;
+        }
+        @keyframes hudScan { 0%,55% { left:-50%; } 100% { left:130%; } }
+        .frame[data-status="PAID"] .hud-shell {
+            background:linear-gradient(90deg, rgba(140,255,220,.9), rgba(52,224,161,.3) 50%, rgba(53,224,255,.8));
+        }
+        .frame[data-status="PAID"] .hud { color:#dffff4; }
+        .frame[data-status="PAID"] .hud::after { animation-duration:2.6s; }
+        .frame[data-status="EXPIRED"] .hud-shell,
+        .frame[data-status="CLOSED"] .hud-shell {
+            background:linear-gradient(90deg, rgba(160,172,196,.6), rgba(110,120,150,.25) 50%, rgba(150,162,190,.5));
+        }
+
+        /* 金额 + 倒计时进度 */
+        .amount-block { margin-top:20px; text-align:center; }
+        .amount {
+            font-family:var(--font-cn);
+            font-size:54px; font-weight:900; line-height:1.05; letter-spacing:1px;
+            font-variant-numeric:tabular-nums;
+            background:linear-gradient(180deg,#ffffff 8%,#c9f2ff 52%,#7cc8ff 100%);
+            -webkit-background-clip:text; background-clip:text; color:transparent;
+            filter:drop-shadow(0 0 20px rgba(80,190,255,.45));
+            animation:amountBreath 3.2s ease-in-out infinite;
+        }
+        @keyframes amountBreath {
+            0%,100% { filter:drop-shadow(0 0 16px rgba(80,190,255,.38)); }
+            50% { filter:drop-shadow(0 0 28px rgba(120,210,255,.62)); }
+        }
+        .amount small {
+            font-size:27px; font-weight:900; margin-right:6px;
+            -webkit-text-fill-color:#bfe9ff; color:#bfe9ff;
+        }
+        .p-track {
+            position:relative; margin:14px auto 0; width:88%; height:9px; border-radius:999px;
+            background:rgba(8,18,42,.92);
+            border:1px solid rgba(96,150,225,.28);
+            box-shadow:inset 0 1px 4px rgba(0,0,0,.6), 0 0 10px rgba(60,110,220,.18);
+            overflow:hidden;
+        }
+        .p-fill {
+            position:relative; height:100%; width:100%; border-radius:999px; overflow:hidden;
+            background:linear-gradient(90deg,#2fe6ff 0%,#5b8cff 46%,#ff4d9d 100%);
+            box-shadow:0 0 12px rgba(120,120,255,.75);
+            transition:width 1s linear;
+        }
+        .p-fill::after {
+            content:""; position:absolute; inset:0;
+            background:linear-gradient(105deg, transparent 20%, rgba(255,255,255,.35) 50%, transparent 80%);
+            background-size:200% 100%;
+            animation:barShine 2.2s linear infinite;
+        }
+        @keyframes barShine { from { background-position:180% 0; } to { background-position:-80% 0; } }
+        .frame[data-status="PAID"] .p-fill { background:linear-gradient(90deg,#2fe6ff,var(--ok)); box-shadow:0 0 12px rgba(52,224,161,.7); }
+        .frame[data-status="EXPIRED"] .p-fill,
+        .frame[data-status="CLOSED"] .p-fill { background:#5a6a86; box-shadow:none; }
+        .frame[data-status="EXPIRED"] .p-fill::after,
+        .frame[data-status="CLOSED"] .p-fill::after,
+        .frame[data-status="PAID"] .p-fill::after { animation:none; }
+
+        /* 二维码切角框 */
+        .qr-stage { margin:20px auto 0; width:min(56vw,212px); }
+        .qr-shell {
+            position:relative; aspect-ratio:1; padding:2px;
+            clip-path:polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+            background:linear-gradient(150deg, rgba(143,241,255,.95), rgba(43,107,255,.28) 42%, rgba(53,224,255,.66));
+            filter:drop-shadow(0 0 20px rgba(53,224,255,.30));
+        }
+        .qr {
+            position:relative; width:100%; height:100%; overflow:hidden;
+            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+            clip-path:polygon(calc(var(--cut) - 1px) 0, calc(100% - var(--cut) + 1px) 0, 100% calc(var(--cut) - 1px), 100% calc(100% - var(--cut) + 1px), calc(100% - var(--cut) + 1px) 100%, calc(var(--cut) - 1px) 100%, 0 calc(100% - var(--cut) + 1px), 0 calc(var(--cut) - 1px));
+            background:
+                radial-gradient(120% 120% at 50% 0%, rgba(40,70,130,.35), transparent 60%),
+                repeating-linear-gradient(0deg, rgba(120,170,230,.06) 0 2px, transparent 2px 10px),
+                repeating-linear-gradient(90deg, rgba(120,170,230,.06) 0 2px, transparent 2px 10px),
+                linear-gradient(180deg,#0a1428,#080f20);
+            text-align:center; padding:18px;
+        }
+        .qr-label { font-size:19px; font-weight:800; letter-spacing:3px; color:#a9c2e2; }
+        .qr-sub { font-size:10.5px; letter-spacing:2px; color:#5a7199; font-family:var(--font-num); }
+        .qr .corner {
+            position:absolute; width:24px; height:24px; border:2.5px solid var(--cyan); opacity:.95;
+            filter:drop-shadow(0 0 5px rgba(53,224,255,.8));
+            animation:cornerPulse 2.6s ease-in-out infinite;
+        }
+        .qr .corner.tl { top:14px; left:14px; border-right:0; border-bottom:0; }
+        .qr .corner.tr { top:14px; right:14px; border-left:0; border-bottom:0; animation-delay:.65s; }
+        .qr .corner.bl { bottom:14px; left:14px; border-right:0; border-top:0; animation-delay:1.3s; }
+        .qr .corner.br { bottom:14px; right:14px; border-left:0; border-top:0; animation-delay:1.95s; }
+        @keyframes cornerPulse { 0%,100% { opacity:.65; } 50% { opacity:1; } }
+        .qr .finder { position:absolute; width:26px; height:26px; border:3px solid rgba(130,175,230,.16); }
+        .qr .finder::after { content:""; position:absolute; inset:5px; background:rgba(130,175,230,.12); }
+        .qr .finder.tl { top:20px; left:20px; }
+        .qr .finder.tr { top:20px; right:20px; }
+        .qr .finder.bl { bottom:20px; left:20px; }
+        .qr .finder.br { bottom:20px; right:20px; }
+        .qr-scan {
+            position:absolute; left:9%; right:9%; height:2px; top:18%;
+            background:linear-gradient(90deg, transparent, rgba(143,241,255,.95), transparent);
+            box-shadow:0 0 14px rgba(53,224,255,.9);
+            animation:qrScan 2.3s ease-in-out infinite alternate;
+        }
+        @keyframes qrScan { from { top:15%; } to { top:83%; } }
+        .qr.paid .qr-label { color:var(--ok); font-size:22px; text-shadow:0 0 14px rgba(52,224,161,.6); }
+        .qr.paid .qr-sub { color:rgba(52,224,161,.75); }
+        .qr.paid .qr-scan, .qr.paid .corner { animation:none; }
+        .qr.paid .corner { border-color:var(--ok); filter:drop-shadow(0 0 6px rgba(52,224,161,.8)); }
+        .qr.expired .qr-label { color:#8b98b2; }
+        .qr.expired .qr-scan { display:none; }
+        .frame[data-status="PAID"] .qr-shell {
+            background:linear-gradient(150deg, rgba(140,255,220,.95), rgba(52,224,161,.3) 45%, rgba(53,224,255,.6));
+            filter:drop-shadow(0 0 20px rgba(52,224,161,.30));
+        }
+        .frame[data-status="EXPIRED"] .qr-shell,
+        .frame[data-status="CLOSED"] .qr-shell {
+            background:linear-gradient(150deg, rgba(170,182,205,.6), rgba(110,120,150,.25) 45%, rgba(150,162,190,.45));
+            filter:none;
+        }
+
+        /* 订单元信息 */
+        .meta {
+            margin:12px auto 0; max-width:340px; width:100%;
+            font-size:11.5px; line-height:1.7; color:var(--mut); text-align:center;
+        }
+        .meta b { color:#d7eaff; font-weight:700; }
+        .meta .num { font-family:var(--font-num); letter-spacing:.3px; }
+        .meta .sep { color:#33456b; margin:0 7px; }
+
+        /* 底部操作区 */
+        .cta-zone { margin-top:auto; padding-top:14px; }
+        .err {
+            color:var(--danger); font-size:12.5px; line-height:1.6;
+            min-height:18px; margin:0 4px 8px; text-align:center;
+            text-shadow:0 0 10px rgba(255,107,139,.35);
+        }
+        .banner {
+            display:none; margin:0 auto 12px; padding:11px 14px; width:100%;
+            clip-path:polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+            background:linear-gradient(90deg, rgba(52,224,161,.18), rgba(52,224,161,.07));
+            border:1px solid rgba(52,224,161,.45);
+            color:var(--ok); font-size:14px; font-weight:800; letter-spacing:2px; text-align:center;
+            text-shadow:0 0 12px rgba(52,224,161,.5);
+        }
+        .pay-shell {
+            position:relative; padding:2px;
+            clip-path:polygon(22px 0, calc(100% - 10px) 0, 100% 14px, 100% calc(100% - 14px),
+                              calc(100% - 22px) 100%, 10px 100%, 0 calc(100% - 14px), 0 14px);
+            background:linear-gradient(90deg, #8ff4ff 0%, #5aa0ff 30%, #d24dff 68%, #ff9ecb 100%);
+            filter:drop-shadow(0 0 22px rgba(150,70,255,.45));
+            animation:ctaPulse 2.8s ease-in-out infinite;
+        }
+        /* 外层亮边与内部填充之间的深色隔离槽，还原原稿双层机甲描边 */
+        .pay-gap {
+            padding:3px;
+            background:linear-gradient(180deg, rgba(6,12,28,.96), rgba(12,8,30,.96));
+        }
+        @keyframes ctaPulse {
+            0%,100% { filter:drop-shadow(0 0 16px rgba(120,90,255,.4)); }
+            50% { filter:drop-shadow(0 0 30px rgba(255,77,157,.62)); }
+        }
+        .pay-btn {
+            position:relative; overflow:hidden;
+            width:100%; height:52px; border:0; cursor:pointer;
+            color:#fff; font-family:var(--font-cn);
+            font-size:23px; font-weight:900; letter-spacing:6px; text-indent:6px;
+            background:
+                repeating-linear-gradient(104deg, rgba(255,255,255,.08) 0 1.5px, transparent 1.5px 11px),
+                linear-gradient(180deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,0) 44%),
+                linear-gradient(90deg,#13b6e6 0%,#3b63f0 36%,#b327c6 70%,#f53b82 100%);
+            text-shadow:0 2px 10px rgba(40,0,80,.65);
+            transition:transform .08s ease, filter .15s;
+        }
+        .pay-btn::before {
+            content:""; position:absolute; top:-20%; bottom:-20%; width:40%; left:-60%;
+            background:linear-gradient(105deg, transparent, rgba(255,255,255,.34), transparent);
+            transform:skewX(-18deg); animation:sheen 3.4s ease-in-out infinite; pointer-events:none;
+        }
+        @keyframes sheen { 0%,50% { left:-60%; } 100% { left:135%; } }
+        .pay-btn:hover:not(:disabled) { filter:brightness(1.12); }
+        .pay-btn:active:not(:disabled) { transform:scale(.982); }
+        .pay-btn:focus-visible { outline:2px solid #ffd6ec; outline-offset:3px; }
+        .pay-btn:disabled { cursor:not-allowed; filter:grayscale(.35) brightness(.72); }
+        .pay-shell:has(.pay-btn:disabled) { animation:none; }
+        .ripple {
+            position:absolute; border-radius:50%; pointer-events:none; z-index:2;
+            background:radial-gradient(circle, rgba(255,255,255,.55) 0%, rgba(255,255,255,.18) 55%, transparent 72%);
+            transform:scale(0); animation:ripple .62s ease-out forwards;
+        }
+        @keyframes ripple { to { transform:scale(1); opacity:0; } }
+
+        .count-row { display:flex; justify-content:flex-end; margin-top:10px; padding-right:6px; min-height:24px; }
+        .countdown {
+            font-family:var(--font-num);
+            font-size:19px; font-weight:800; letter-spacing:1px; color:#ff82c4;
+            text-shadow:0 0 14px rgba(255,77,157,.65);
+            font-variant-numeric:tabular-nums;
+        }
+        .countdown.urgent { color:var(--danger); text-shadow:0 0 14px rgba(255,107,139,.8); animation:urgentBlink 1s ease-in-out infinite; }
+        @keyframes urgentBlink { 0%,100% { opacity:1; } 50% { opacity:.55; } }
+        .note {
+            margin-top:6px; text-align:center;
+            color:var(--mut); font-size:10.5px; line-height:1.6; letter-spacing:.2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bg, .hud::after, .amount, .p-fill::after,
+            .qr .corner, .qr-scan, .pay-shell, .pay-btn::before, .countdown.urgent { animation:none !important; }
+            .rise { opacity:1; animation:none; }
+        }
     </style>
 </head>
 <body>
-    <div class="card">
-        <h1>SOY<span>Pay</span> 收银台</h1>
-        <div class="amount" id="amount"><small>¥</small>--</div>
-        <div class="meta" id="meta">加载中…</div>
+    <main class="frame" id="frame" data-status="LOADING">
+        <div class="bg" aria-hidden="true"></div>
+        <div class="scrim" aria-hidden="true"></div>
 
-        <div class="status PENDING" id="status">PENDING</div>
+        <div class="screen">
+            <div class="hud-shell rise d1">
+                <div class="hud">
+                    <span id="status">收银台 · 加载中</span>
+                </div>
+            </div>
 
-        <div class="qr" id="qr">收款二维码（模拟环境）</div>
+            <section class="amount-block rise d2">
+                <div class="amount" id="amount"><small>¥</small>--</div>
+                <div class="p-track" aria-hidden="true"><div class="p-fill" id="timeFill"></div></div>
+            </section>
 
-        <button id="payBtn">模拟支付</button>
-        <div class="paid-banner" id="banner">✅ 支付成功，可关闭本页</div>
-        <div class="err" id="err"></div>
+            <div class="qr-stage rise d3">
+                <div class="qr-shell">
+                    <div class="qr" id="qr">
+                        <span class="finder tl" aria-hidden="true"></span>
+                        <span class="finder tr" aria-hidden="true"></span>
+                        <span class="finder bl" aria-hidden="true"></span>
+                        <span class="corner tl" aria-hidden="true"></span>
+                        <span class="corner tr" aria-hidden="true"></span>
+                        <span class="corner bl" aria-hidden="true"></span>
+                        <span class="corner br" aria-hidden="true"></span>
+                        <span class="qr-scan" aria-hidden="true"></span>
+                        <span class="qr-label" id="qrLabel">二维码占位</span>
+                        <span class="qr-sub" id="qrSub">MOCK · 模拟渠道</span>
+                    </div>
+                </div>
+            </div>
 
-        <div class="note" id="note">
-            Mock 渠道：点击“模拟支付”等价于渠道异步回调，后端将订单推进为 PAID。<br>
-            真实聚合商接入后，此处二维码将编码其支付页 URL，由客户在支付 App 内扫码完成。
+            <div class="meta rise d4" id="meta">加载中…</div>
+
+            <div class="cta-zone rise d5">
+                <div class="err" id="err" role="alert"></div>
+                <div class="banner" id="banner">支付成功，可关闭本页</div>
+                <div class="pay-shell">
+                    <div class="pay-gap">
+                        <button id="payBtn" class="pay-btn" type="button">模拟支付</button>
+                    </div>
+                </div>
+                <div class="count-row"><span class="countdown" id="countdown">600s</span></div>
+                <div class="note" id="note">
+                    Mock 渠道：点击“模拟支付”等价于渠道异步回调；真实聚合商接入后，此处将展示支付二维码。
+                </div>
+            </div>
         </div>
-    </div>
+    </main>
 
     <script>
         // 契约缺失即视为部署错误（不静默落到错误的 API 前缀）
         const CTX = (typeof window !== 'undefined') ? window.SOYS_CONTEXT : null
         const API = CTX && CTX.apiFullPrefix ? CTX.apiFullPrefix : null
 
+        // 与 config.yml 的 order.expire-seconds 默认值保持一致；
+        // 仅用于倒计时/进度条展示，订单是否过期始终以后端轮询状态为准。
+        const EXPIRE_SECONDS = 600
+
         const params = new URLSearchParams(location.search)
         const orderNo = params.get('order')
         const els = {
+            frame: document.getElementById('frame'),
             amount: document.getElementById('amount'),
             meta: document.getElementById('meta'),
             status: document.getElementById('status'),
             qr: document.getElementById('qr'),
+            qrLabel: document.getElementById('qrLabel'),
+            qrSub: document.getElementById('qrSub'),
+            timeFill: document.getElementById('timeFill'),
+            countdown: document.getElementById('countdown'),
             payBtn: document.getElementById('payBtn'),
             banner: document.getElementById('banner'),
             err: document.getElementById('err'),
@@ -84,16 +437,103 @@
         }
 
         if (!API) {
+            els.status.textContent = '收银台 · 契约缺失'
             els.meta.textContent = '契约未注入：__SOYS_CONTEXT__.js 缺失或未由 SOYS 托管层伺服'
             els.payBtn.disabled = true
         } else if (!orderNo) {
+            els.status.textContent = '收银台 · 缺少订单'
             els.meta.textContent = '缺少订单参数 order'
             els.payBtn.disabled = true
         }
 
         let timer = null
+        let countdownTimer = null
+        let deadline = 0
+        let currentStatus = 'LOADING'
 
         function fmt(n) { return (Number(n) || 0).toFixed(2) }
+
+        function escapeHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+                { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+            ))
+        }
+
+        function statusText(s) {
+            return { PENDING: '待支付', PAID: '已支付', EXPIRED: '已过期', CLOSED: '已关闭' }[s] || s
+        }
+
+        function stopCountdown() {
+            if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
+        }
+
+        function renderCountdown() {
+            if (currentStatus !== 'PENDING' || !deadline) { return }
+            const remainMs = Math.max(0, deadline - Date.now())
+            const remainSec = Math.ceil(remainMs / 1000)
+            els.countdown.textContent = remainSec + 's'
+            els.timeFill.style.width = (remainMs / (EXPIRE_SECONDS * 1000) * 100) + '%'
+            els.countdown.classList.toggle('urgent', remainSec <= 60)
+            if (remainMs <= 0) { stopCountdown() }
+        }
+
+        function startCountdown(createdAt) {
+            stopCountdown()
+            deadline = (Number(createdAt) || Date.now()) + EXPIRE_SECONDS * 1000
+            renderCountdown()
+            countdownTimer = setInterval(renderCountdown, 1000)
+        }
+
+        function setStatus(s) {
+            currentStatus = s
+            els.frame.setAttribute('data-status', s)
+            els.status.textContent = '收银台 · ' + statusText(s)
+
+            if (s === 'PAID') {
+                stopCountdown()
+                els.countdown.style.display = 'none'
+                els.timeFill.style.width = '100%'
+                els.qr.classList.add('paid')
+                els.qr.classList.remove('expired')
+                els.qrLabel.textContent = '支付成功'
+                els.qrSub.textContent = 'PAYMENT COMPLETE'
+                els.payBtn.disabled = true
+                els.banner.style.display = 'block'
+            } else if (s === 'EXPIRED' || s === 'CLOSED') {
+                stopCountdown()
+                els.countdown.style.display = 'none'
+                els.timeFill.style.width = '0%'
+                els.qr.classList.add('expired')
+                els.qr.classList.remove('paid')
+                els.qrLabel.textContent = s === 'EXPIRED' ? '订单已过期' : '订单已关闭'
+                els.qrSub.textContent = s === 'EXPIRED' ? 'ORDER EXPIRED' : 'ORDER CLOSED'
+                els.payBtn.disabled = true
+            } else if (s === 'PENDING') {
+                els.countdown.style.display = ''
+                els.countdown.classList.remove('urgent')
+                els.qr.classList.remove('paid', 'expired')
+                els.qrLabel.textContent = '二维码占位'
+                els.qrSub.textContent = 'MOCK · 模拟渠道'
+                els.payBtn.disabled = false
+                els.banner.style.display = 'none'
+            }
+        }
+
+        // 按钮涟漪（鼠标按落点，键盘按中心）
+        function spawnRipple(e) {
+            const host = els.payBtn
+            const rect = host.getBoundingClientRect()
+            const size = Math.max(rect.width, rect.height) * 1.1
+            const x = e && typeof e.clientX === 'number' ? e.clientX - rect.left - size / 2 : rect.width / 2 - size / 2
+            const y = e && typeof e.clientY === 'number' ? e.clientY - rect.top - size / 2 : rect.height / 2 - size / 2
+            const r = document.createElement('span')
+            r.className = 'ripple'
+            r.style.width = r.style.height = size + 'px'
+            r.style.left = x + 'px'
+            r.style.top = y + 'px'
+            host.appendChild(r)
+            setTimeout(() => r.remove(), 650)
+        }
 
         async function load() {
             if (!API || !orderNo) return
@@ -101,35 +541,31 @@
                 const res = await fetch(API + '/order/' + encodeURIComponent(orderNo))
                 const json = await res.json()
                 if (json.code !== 200 || !json.data) {
+                    els.status.textContent = '收银台 · 订单异常'
                     els.meta.textContent = '订单不存在或加载失败'
                     els.payBtn.disabled = true
+                    stopCountdown()
                     return
                 }
                 const d = json.data
                 els.amount.innerHTML = '<small>¥</small>' + fmt(d.amount)
-                els.meta.innerHTML = '收款方：<b>' + escapeHtml(d.payee) + '</b><br>' +
-                    '中间账户：<b>' + escapeHtml(d.intermediary || '—') + '</b><br>' +
-                    '渠道：<b>' + escapeHtml(d.channel) + '</b>　交易码：<b>' + escapeHtml(d.orderNo) + '</b>'
+                els.meta.innerHTML =
+                    '<div>收款方 <b>' + escapeHtml(d.payee) + '</b><span class="sep">|</span>渠道 <b>' + escapeHtml(d.channel) + '</b></div>' +
+                    '<div>中间账户 <b class="num">' + escapeHtml(d.intermediary || '—') + '</b></div>' +
+                    '<div>交易码 <b class="num">' + escapeHtml(d.orderNo) + '</b></div>'
                 setStatus(d.status)
+                if (d.status === 'PENDING') {
+                    startCountdown(d.createdAt)
+                }
                 if (d.status === 'PAID') stopPolling()
             } catch (e) {
                 els.err.textContent = '加载异常：' + e.message
             }
         }
 
-        function setStatus(s) {
-            els.status.className = 'status ' + s
-            els.status.textContent = s
-            if (s === 'PAID') {
-                els.qr.className = 'qr ok'
-                els.qr.textContent = '已支付'
-                els.payBtn.disabled = true
-                els.banner.style.display = 'block'
-            }
-        }
-
-        els.payBtn.addEventListener('click', async () => {
+        els.payBtn.addEventListener('click', async (e) => {
             if (!API || !orderNo) return
+            spawnRipple(e)
             els.payBtn.disabled = true
             els.err.textContent = ''
             try {
@@ -150,12 +586,6 @@
 
         function startPolling() { timer = setInterval(load, 1500) }
         function stopPolling() { if (timer) { clearInterval(timer); timer = null } }
-
-        function escapeHtml(s) {
-            return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
-                { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-            ))
-        }
 
         load()
         startPolling()
