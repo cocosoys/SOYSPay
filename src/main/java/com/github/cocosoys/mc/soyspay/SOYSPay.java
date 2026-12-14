@@ -1,6 +1,7 @@
 package com.github.cocosoys.mc.soyspay;
 
 import com.github.cocosoys.mc.soyspay.erp.SoysPayErpExpansion;
+import com.github.cocosoys.mc.soyspay.i18n.SoysPayI18n;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -18,6 +19,8 @@ public final class SOYSPay extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        // 语言包：释放 language/zh_cn.yml、en_us.yml 并注册到主插件 I18n（未命中回退内联中文）
+        SoysPayI18n.register(this);
         expansion = new SoysPayExpansion();
         if (!expansion.register()) {
             getLogger().severe("SOYSPay 扩展注册失败：请确认 SOYSHTTPOverMC 已加载且 identifier 未冲突。");

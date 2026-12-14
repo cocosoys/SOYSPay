@@ -8,8 +8,16 @@ notify:
   public-base-url: ""
 
 order:
-  # 收款订单 / 二维码有效期（秒）；超时未支付自动失效
+  # 收款订单 / 二维码有效期（秒）；超时未支付自动失效。
+  # 本键是唯一事实源：后端各处与收银台倒计时均以此为准（代码仅在缺键/非法时兜底 600）。
   expire-seconds: 600
+
+cors:
+  # 允许的跨域来源：留空 = 仅同源（不登记 CORS、不写任何 Access-Control-Allow-Origin 头）。
+  # 可填 *（全放开，仅建议本地联调）或逗号分隔的多个来源，如：
+  #   allow-origin: "https://admin.example.com,https://shop.example.com"
+  # 注意：CORS 在扩展注册阶段登记，修改后需重启服务器生效（/soyshttp reload 不会重登记 CORS）。
+  allow-origin: ""
 
 channels:
   # 模拟渠道（开发联调，不产生真实资金），关闭后下单必须指定真实渠道

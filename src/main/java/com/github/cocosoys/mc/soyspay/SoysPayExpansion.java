@@ -13,6 +13,7 @@ import com.github.cocosoys.mc.soyspay.spring.impl.PayOrderServiceImpl;
 import com.github.cocosoys.mc.soyspay.spring.impl.SoysPayConfigServiceImpl;
 import com.github.cocosoys.mc.soyspay.spring.service.ErpOrderService;
 import com.github.cocosoys.mc.soyspay.spring.service.PayOrderService;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayDefaults;
 import com.github.cocosoys.mc.soyspay.store.OrderStore;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -111,17 +112,58 @@ public final class SoysPayExpansion extends SoysExpansion {
         ChannelContext ctx = new ChannelContext(api.getHttpClient(), api.getToolkit(),
                 owner.getName(), publicBase);
         channelManager.reload(owner.getConfig(), ctx);
-        // 订单有效期从 config.yml 注入
-        long expireSec = owner.getConfig().getLong("order.expire-seconds", 600);
-        orderStore.setExpireSeconds(expireSec);
+        // 订单有效期：唯一事实源 config.yml（缺键/非法时才用 SoysPayDefaults 兜底）
+        orderStore.setExpireSeconds(SoysPayDefaults.orderExpireSeconds(owner));
     }
 
-    /** 允许跨域（本地联调/收银台同源 fetch 通常不需，但放开便于外部调用）。 */
+    /**
+     * 跨域声明：来源由 {@code config.yml} 的 {@code cors.allow-origin} 控制。
+     *
+     * <p><b>留空 = 仅同源</b>：返回空数组（不登记任何 CORS 声明，响应不写
+     * {@code Access-Control-Allow-Origin} 头）。<b>不能</b>把空串传给 CorsSpec——
+     * 框架 {@code CorsRegistry.register()} 会把空 origin 回退成 {@code *}（全放开），
+     * 与“仅同源”语义正好相反。</p>
+     *
+     * <p>注意：CORS 在扩展注册阶段登记一次，修改配置后需<b>重启服务器</b>生效，
+     * {@code /soyshttp reload} 不会重新登记 CORS。</p>
+     */
     @Override
     protected CorsSpec[] cors() {
+        Plugin owner = getOwner();
+        if (owner == null) {
+            return new CorsSpec[0];
+        }
+        String origin = owner.getConfig().getString("cors.allow-origin", "");
+        if (origin == null || origin.trim().isEmpty()) {
+            return new CorsSpec[0];
+        }
+        String prefix = apiPrefix();
+        if (prefix.isEmpty()) {
+            // 前缀推导失败时宁可不登记 CORS，也不能退化成全局 "/"（会覆盖其它插件路径）
+            return new CorsSpec[0];
+        }
         return new CorsSpec[]{
-                new CorsSpec("/api/plugins/SOYSPay", "*", "GET,POST,OPTIONS", "*", false)
+                new CorsSpec(prefix, origin.trim(), "GET,POST,OPTIONS", "*", false)
         };
+    }
+
+    /**
+     * 本插件注解式 API 前缀：优先由框架按插件名派生（{@code /api/plugins/<插件名>}），
+     * 框架未就绪时才回退同名拼接，避免把插件名写死在 CORS 声明里。
+     */
+    private String apiPrefix() {
+        Plugin owner = getOwner();
+        if (owner == null) {
+            return "";
+        }
+        SoysHttpOverMcApi api = getApi();
+        if (api != null) {
+            String prefix = api.getToolkit().apiFullPrefix(owner.getName());
+            if (prefix != null && !prefix.isEmpty()) {
+                return prefix;
+            }
+        }
+        return "/api/plugins/" + owner.getName();
     }
 
     /** 便于其它扩展在运行时注册真实渠道（如收钱吧/拉卡拉/汇付）。 */

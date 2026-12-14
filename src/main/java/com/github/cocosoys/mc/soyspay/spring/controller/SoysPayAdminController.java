@@ -11,6 +11,8 @@ import com.github.cocosoys.mc.soyshttpovermc.util.AjaxResult;
 import com.github.cocosoys.mc.soyshttpovermc.util.TableDataInfo;
 import com.github.cocosoys.mc.soyspay.spring.entity.ErpOrderQuery;
 import com.github.cocosoys.mc.soyspay.spring.service.ErpOrderService;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayPerms;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayTexts;
 
 /**
  * ERP 管理面端点（控制器层：只做注解映射与委托，业务实现在
@@ -26,8 +28,8 @@ public class SoysPayAdminController {
         this.erpOrderService = erpOrderService;
     }
 
-    @ApiName("收款订单分页查询")
-    @ApiPermission("soyspay.order.list")
+    @ApiName(SoysPayTexts.API_ERP_ORDER_LIST)
+    @ApiPermission(SoysPayPerms.ORDER_LIST)
     @GetMapping("/erp/order/list")
     public TableDataInfo list(
             @RequestParam(name = "pageNum", required = false) Integer pageNum,
@@ -52,43 +54,43 @@ public class SoysPayAdminController {
         return erpOrderService.listOrders(q);
     }
 
-    @ApiName("收款订单详情")
-    @ApiPermission("soyspay.order.query")
+    @ApiName(SoysPayTexts.API_ERP_ORDER_DETAIL)
+    @ApiPermission(SoysPayPerms.ORDER_QUERY)
     @GetMapping("/erp/order/{orderNo}")
     public AjaxResult detail(@PathVariable(name = "orderNo") String orderNo) {
         return erpOrderService.getOrder(orderNo);
     }
 
-    @ApiName("关闭收款订单")
-    @ApiPermission("soyspay.order.close")
+    @ApiName(SoysPayTexts.API_ERP_ORDER_CLOSE)
+    @ApiPermission(SoysPayPerms.ORDER_CLOSE)
     @PutMapping("/erp/order/{orderNo}/close")
     public AjaxResult close(@PathVariable(name = "orderNo") String orderNo) {
         return erpOrderService.closeOrder(orderNo);
     }
 
-    @ApiName("同步订单状态（向渠道查单）")
-    @ApiPermission("soyspay.order.sync")
+    @ApiName(SoysPayTexts.API_ERP_ORDER_SYNC)
+    @ApiPermission(SoysPayPerms.ORDER_SYNC)
     @PutMapping("/erp/order/{orderNo}/sync")
     public AjaxResult sync(@PathVariable(name = "orderNo") String orderNo) {
         return erpOrderService.syncOrder(orderNo);
     }
 
-    @ApiName("收款概览统计")
-    @ApiPermission("soyspay.order.list")
+    @ApiName(SoysPayTexts.API_ERP_ORDER_STAT)
+    @ApiPermission(SoysPayPerms.ORDER_LIST)
     @GetMapping("/erp/order/stat")
     public AjaxResult stat() {
         return erpOrderService.stat();
     }
 
-    @ApiName("支付渠道配置清单")
-    @ApiPermission("soyspay.channel.list")
+    @ApiName(SoysPayTexts.API_ERP_CHANNEL_LIST)
+    @ApiPermission(SoysPayPerms.CHANNEL_LIST)
     @GetMapping("/erp/channel/list")
     public AjaxResult channelList() {
         return erpOrderService.listChannels();
     }
 
-    @ApiName("修改支付渠道配置")
-    @ApiPermission("soyspay.channel.edit")
+    @ApiName(SoysPayTexts.API_ERP_CHANNEL_EDIT)
+    @ApiPermission(SoysPayPerms.CHANNEL_EDIT)
     @PutMapping("/erp/channel/{id}")
     public AjaxResult updateChannel(
             @PathVariable(name = "id") String id,

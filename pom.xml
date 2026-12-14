@@ -80,6 +80,15 @@
     </repositories>
 
     <dependencies>
+        <!--
+          构建前提（同级仓库布局，已与团队约定，不做路径参数化）：
+            父目录/
+              ├─ SOYSPay/            ← 本工程
+              ├─ SOYSHTTPOverMC/     ← 需先 package 出 core/target/SOYSHTTPOverMC-1_12-<soys.version>.jar
+              └─ MCERP/              ← 需先 package 出 target/MCERP-<mcerp.version>.jar
+          换机器 / CI 时必须先把上述两个仓库检出到同级目录并完成打包，
+          否则下面的 system 依赖（systemPath 指向 ../）解析失败。
+        -->
         <!-- Spigot API 1.12.2：provided，运行时由服务端提供 -->
         <dependency>
             <groupId>org.spigotmc</groupId>

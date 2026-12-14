@@ -53,12 +53,17 @@ public class PrepayResult {
         this.extra = extra;
     }
 
-    /** 便捷构造。 */
+    /**
+     * 便捷构造。
+     *
+     * <p>有效期字段不设默认值（保持 0）：订单有效期唯一来源是 config.yml，
+     * 由 {@code PayOrderServiceImpl} 在预下单后统一注入
+     * {@code orderStore.getExpireSeconds()}，避免渠道适配器各写一份 600。</p>
+     */
     public static PrepayResult of(String payUrl, String channelOrderNo) {
         PrepayResult r = new PrepayResult();
         r.payUrl = payUrl;
         r.channelOrderNo = channelOrderNo;
-        r.expireSeconds = 600;
         return r;
     }
 }

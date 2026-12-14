@@ -13,6 +13,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -26,13 +29,30 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class OrderStore {
 
+    /** 交易码前缀：与客户侧 shop.html 输入框 placeholder（PAY-yyyyMMdd-XXXXXX）保持一致。 */
+    private static final String ORDER_NO_PREFIX = "PAY-";
+    /** 交易码后缀长度（6 位，约 8.9 亿组合/天）。 */
+    private static final int ORDER_NO_SUFFIX_LEN = 6;
+    /** 后缀字符表：去掉易混的 0/1/I/L/O，便于用户口述与手工输入。 */
+    private static final char[] ORDER_NO_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ".toCharArray();
+    /** 日期段格式（yyyyMMdd，非线程安全 SimpleDateFormat 的替代）。 */
+    private static final DateTimeFormatter ORDER_NO_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
+    /** 交易码随机源（SecureRandom，替代可预测的 Math.random）。 */
+    private static final SecureRandom ORDER_NO_RANDOM = new SecureRandom();
+
     private final File ordersDir;
     private final ConcurrentHashMap<String, PayOrder> cache = new ConcurrentHashMap<String, PayOrder>();
     /** 渠道单号 → 交易码索引（渠道回调只带自身单号时定位订单）。 */
     private final ConcurrentHashMap<String, String> channelIndex = new ConcurrentHashMap<String, String>();
     private final Object writeLock = new Object();
-    /** 订单有效期（秒），超时 PENDING 惰性转 EXPIRED。 */
-    private long expireSeconds = 600L;
+    /**
+     * 订单有效期（秒），超时 PENDING 惰性转 EXPIRED。
+     *
+     * <p>不设代码默认值：唯一事实源是 config.yml，由
+     * {@code SoysPayExpansion#reloadConfig()} 经 {@code setExpireSeconds} 注入；
+     * 未注入（0）时 {@link #touchExpired} 不做过期判定，避免出现第二份 600。</p>
+     */
+    private long expireSeconds;
 
     public OrderStore() {
         JavaPlugin plugin = JavaPlugin.getProvidingPlugin(OrderStore.class);
@@ -120,9 +140,21 @@ public class OrderStore {
         return true;
     }
 
-    /** 设置有效期（秒），供 config.yml 装载时注入。 */
+    /**
+     * 设置有效期（秒），供 config.yml 装载时注入。
+     *
+     * <p>非正数直接忽略（保持原值），不在此处造默认值——兜底只允许出现在
+     * {@code SoysPayDefaults#orderExpireSeconds(Plugin)}。</p>
+     */
     public void setExpireSeconds(long seconds) {
-        this.expireSeconds = seconds <= 0 ? 600L : seconds;
+        if (seconds > 0) {
+            this.expireSeconds = seconds;
+        }
+    }
+
+    /** 当前生效的订单有效期（秒）；0 = 尚未注入配置（不做过期判定）。 */
+    public long getExpireSeconds() {
+        return expireSeconds;
     }
 
     /** 惰性过期：PENDING 且超时时落库为 EXPIRED。 */
@@ -252,11 +284,26 @@ public class OrderStore {
         return new File(ordersDir, orderNo + ".properties");
     }
 
+    /**
+     * 生成交易码：{@code PAY-yyyyMMdd-XXXXXX}。
+     *
+     * <p>格式与客户侧 {@code shop.html} 的输入框 placeholder 完全一致，避免“提示一种格式、
+     * 实际生成另一种”的误导。后缀取 SecureRandom + 31 字符表（无 0/1/I/L/O），
+     * 单日约 8.9 亿组合；仍保留缓存查重，极小概率碰撞时重试。</p>
+     *
+     * <p>存量订单（旧 {@code SP...} 格式）不受影响：本类只把交易码当字符串键使用，
+     * 不解析格式、不拼路径，读出与查询照旧。</p>
+     */
     private String genOrderNo() {
         String s;
         do {
-            s = "SP" + Long.toString(System.currentTimeMillis(), 36).toUpperCase()
-                    + "-" + String.format("%04d", (int) (Math.random() * 10000));
+            StringBuilder sb = new StringBuilder(ORDER_NO_PREFIX)
+                    .append(LocalDate.now().format(ORDER_NO_DATE))
+                    .append('-');
+            for (int i = 0; i < ORDER_NO_SUFFIX_LEN; i++) {
+                sb.append(ORDER_NO_ALPHABET[ORDER_NO_RANDOM.nextInt(ORDER_NO_ALPHABET.length)]);
+            }
+            s = sb.toString();
         } while (cache.containsKey(s));
         return s;
     }

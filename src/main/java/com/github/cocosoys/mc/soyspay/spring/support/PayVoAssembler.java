@@ -16,6 +16,7 @@ import java.util.List;
  * <ul>
  *   <li>金额：{@code BigDecimal → toPlainString()}，避免科学计数法；</li>
  *   <li>状态：{@code Status.name()} 字符串，与历史 JSON 契约一致；</li>
+ *   <li>有效期：由调用方传入（唯一来源 = config.yml），本类不自造默认值；</li>
  *   <li>{@code cashierUrl} 属于"下单响应"语境，不在此填充，由 service 层按需补齐。</li>
  * </ul>
  */
@@ -25,12 +26,24 @@ public final class PayVoAssembler {
     }
 
     /**
-     * 单个订单转换。
+     * 单个订单转换（不带有效期：仅供不关心倒计时的内部调用，VO 中该字段为 0）。
      *
      * @param o 持久化对象（null 返回空 VO，与历史行为一致）
      * @return 对外视图对象
      */
     public static PayOrderVo toVo(PayOrder o) {
+        return toVo(o, 0L);
+    }
+
+    /**
+     * 单个订单转换（带有效期）。
+     *
+     * @param o             持久化对象（null 返回空 VO，与历史行为一致）
+     * @param expireSeconds 订单有效期（秒），来自 {@code OrderStore#getExpireSeconds()}；
+     *                      非正数表示未配置，VO 中保持 0
+     * @return 对外视图对象
+     */
+    public static PayOrderVo toVo(PayOrder o, long expireSeconds) {
         PayOrderVo vo = new PayOrderVo();
         if (o == null) {
             return vo;
@@ -42,6 +55,8 @@ public final class PayVoAssembler {
         vo.setChannel(o.getChannel());
         vo.setStatus(o.getStatus() == null ? null : o.getStatus().name());
         vo.setCreatedAt(o.getCreatedAt());
+        vo.setExpireSeconds(expireSeconds <= 0 ? 0
+                : (expireSeconds > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) expireSeconds));
         vo.setPaidAt(o.getPaidAt());
         vo.setPayerId(o.getPayerId());
         vo.setChannelOrderNo(o.getChannelOrderNo());

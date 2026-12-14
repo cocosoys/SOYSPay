@@ -7,12 +7,14 @@ import com.github.cocosoys.mc.soyspay.channel.ChannelConfig;
 import com.github.cocosoys.mc.soyspay.channel.ChannelConfigWriter;
 import com.github.cocosoys.mc.soyspay.channel.ChannelManager;
 import com.github.cocosoys.mc.soyspay.channel.PayNotify;
+import com.github.cocosoys.mc.soyspay.i18n.SoysPayI18n;
 import com.github.cocosoys.mc.soyspay.spring.entity.ErpOrderQuery;
 import com.github.cocosoys.mc.soyspay.spring.entity.po.PayOrder;
 import com.github.cocosoys.mc.soyspay.spring.entity.vo.ChannelConfigVo;
 import com.github.cocosoys.mc.soyspay.spring.entity.vo.OrderStatVo;
 import com.github.cocosoys.mc.soyspay.spring.entity.vo.PayOrderVo;
 import com.github.cocosoys.mc.soyspay.spring.support.PayVoAssembler;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayDefaults;
 import com.github.cocosoys.mc.soyspay.spring.service.ErpOrderService;
 import com.github.cocosoys.mc.soyspay.store.OrderStore;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -68,7 +70,7 @@ public class ErpOrderServiceImpl implements ErpOrderService {
         List<Object> rows = new ArrayList<Object>();
         if (from < to) {
             for (PayOrder o : filtered.subList(from, to)) {
-                rows.add(PayVoAssembler.toVo(o));
+                rows.add(PayVoAssembler.toVo(o, orderStore.getExpireSeconds()));
             }
         }
         return TableDataInfo.success(rows, total);
@@ -78,59 +80,69 @@ public class ErpOrderServiceImpl implements ErpOrderService {
     public AjaxResult getOrder(String orderNo) {
         PayOrder o = orderStore.get(orderNo);
         if (o == null) {
-            return AjaxResult.notFound("订单不存在");
+            return AjaxResult.notFound(SoysPayI18n.t("soyspay.err.order-not-found", "订单不存在"));
         }
-        return AjaxResult.success(PayVoAssembler.toVo(o));
+        return AjaxResult.success(PayVoAssembler.toVo(o, orderStore.getExpireSeconds()));
     }
 
     @Override
     public AjaxResult closeOrder(String orderNo) {
         if (orderNo == null || orderNo.trim().isEmpty()) {
-            return AjaxResult.error("交易码不能为空");
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.order-no-empty", "交易码不能为空"));
         }
         PayOrder o = orderStore.get(orderNo.trim());
         if (o == null) {
-            return AjaxResult.notFound("订单不存在");
+            return AjaxResult.notFound(SoysPayI18n.t("soyspay.err.order-not-found", "订单不存在"));
         }
         if (o.getStatus() == PayOrder.Status.PAID) {
-            return AjaxResult.error("订单已支付，无法关单");
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.order-paid-cannot-close",
+                    "订单已支付，无法关单"));
         }
         if (o.getStatus() == PayOrder.Status.CLOSED) {
-            return AjaxResult.success("订单已是关闭状态");
+            return AjaxResult.success(SoysPayI18n.t("soyspay.ok.order-already-closed",
+                    "订单已是关闭状态"));
         }
         boolean ok = orderStore.close(orderNo.trim());
-        return ok ? AjaxResult.success("关单成功", PayVoAssembler.toVo(orderStore.get(orderNo.trim())))
-                : AjaxResult.error("关单失败：订单状态不可关闭");
+        return ok ? AjaxResult.success(SoysPayI18n.t("soyspay.ok.close-success", "关单成功"),
+                        PayVoAssembler.toVo(orderStore.get(orderNo.trim()), orderStore.getExpireSeconds()))
+                : AjaxResult.error(SoysPayI18n.t("soyspay.err.close-failed",
+                        "关单失败：订单状态不可关闭"));
     }
 
     @Override
     public AjaxResult syncOrder(String orderNo) {
         PayOrder o = orderStore.get(orderNo);
         if (o == null) {
-            return AjaxResult.notFound("订单不存在");
+            return AjaxResult.notFound(SoysPayI18n.t("soyspay.err.order-not-found", "订单不存在"));
         }
         // 已是终态：PAID / CLOSED / EXPIRED 不查（无意义）
         if (o.getStatus() != PayOrder.Status.PENDING) {
-            return AjaxResult.success("订单已是终态（" + o.getStatus() + "），无需同步",
-                    PayVoAssembler.toVo(o));
+            return AjaxResult.success(SoysPayI18n.t("soyspay.ok.order-terminal-skip",
+                            "订单已是终态（{0}），无需同步", o.getStatus()),
+                    PayVoAssembler.toVo(o, orderStore.getExpireSeconds()));
         }
         ChannelAdapter adapter = channelManager.find(o.getChannel());
         if (adapter == null) {
-            return AjaxResult.error("订单渠道未启用或不存在: " + o.getChannel());
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.order-channel-missing",
+                    "订单渠道未启用或不存在: {0}", o.getChannel()));
         }
         PayNotify notify = adapter.queryOrder(o);
         if (notify == null) {
-            return AjaxResult.error("该渠道不支持主动查单: " + adapter.channel());
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.channel-no-query",
+                    "该渠道不支持主动查单: {0}", adapter.channel()));
         }
         if (!notify.isPaid()) {
-            return AjaxResult.success("渠道查询结果：未支付", PayVoAssembler.toVo(o));
+            return AjaxResult.success(SoysPayI18n.t("soyspay.ok.channel-unpaid",
+                            "渠道查询结果：未支付"),
+                    PayVoAssembler.toVo(o, orderStore.getExpireSeconds()));
         }
         // 渠道确认已支付 → 幂等推进状态机
         if (!orderStore.markPaid(o.getOrderNo(), notify)) {
-            return AjaxResult.error("同步失败：订单状态异常");
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.sync-failed", "同步失败：订单状态异常"));
         }
-        return AjaxResult.success("同步成功（渠道确认已支付）",
-                PayVoAssembler.toVo(orderStore.get(o.getOrderNo())));
+        return AjaxResult.success(SoysPayI18n.t("soyspay.ok.sync-success",
+                        "同步成功（渠道确认已支付）"),
+                PayVoAssembler.toVo(orderStore.get(o.getOrderNo()), orderStore.getExpireSeconds()));
     }
 
     @Override
@@ -197,7 +209,7 @@ public class ErpOrderServiceImpl implements ErpOrderService {
     public AjaxResult updateChannel(String id, String merchantNo, String appKey, String prepayUrl,
                                     Boolean enabled, String name) {
         if (id == null || id.trim().isEmpty()) {
-            return AjaxResult.error("渠道标识不能为空");
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.channel-id-empty", "渠道标识不能为空"));
         }
         // 渠道块不存在则拒绝（不自动创建新块，避免误写）
         boolean found = false;
@@ -208,7 +220,8 @@ public class ErpOrderServiceImpl implements ErpOrderService {
             }
         }
         if (!found) {
-            return AjaxResult.error("渠道不存在: " + id);
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.channel-not-found",
+                    "渠道不存在: {0}", id));
         }
 
         JavaPlugin plugin = JavaPlugin.getProvidingPlugin(ErpOrderServiceImpl.class);
@@ -218,19 +231,20 @@ public class ErpOrderServiceImpl implements ErpOrderService {
             changed = new ChannelConfigWriter(cfgFile).update(id, enabled, name,
                     merchantNo, appKey, prepayUrl);
         } catch (IOException e) {
-            return AjaxResult.error("配置写入失败: " + e.getMessage());
+            return AjaxResult.error(SoysPayI18n.t("soyspay.err.config-write",
+                    "配置写入失败: {0}", e.getMessage()));
         }
         if (changed == 0) {
-            return AjaxResult.success("无变更");
+            return AjaxResult.success(SoysPayI18n.t("soyspay.ok.no-change", "无变更"));
         }
 
         // 让 Bukkit 内存对象与磁盘对齐 → 重装渠道 → 同步订单有效期
         plugin.reloadConfig();
         channelManager.reload(plugin.getConfig(), channelManager.context());
-        long expireSec = plugin.getConfig().getLong("order.expire-seconds", 600);
-        orderStore.setExpireSeconds(expireSec);
+        orderStore.setExpireSeconds(SoysPayDefaults.orderExpireSeconds(plugin));
 
-        return AjaxResult.success("渠道配置已更新并热重载（" + changed + " 项）");
+        return AjaxResult.success(SoysPayI18n.t("soyspay.ok.channel-updated",
+                "渠道配置已更新并热重载（{0} 项）", changed));
     }
 
     private static boolean match(PayOrder o, ErpOrderQuery q) {

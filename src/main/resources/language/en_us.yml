@@ -1,0 +1,73 @@
+# ============================================================
+# SOYSPay language bundle (English)
+# Loaded by SOYSHTTPOverMC I18n:
+#   SOYSPay.onEnable -> SoysPayI18n.register -> I18n.registerLanguageSource(...)
+# All keys are prefixed with "soyspay." (merged into the default scope).
+# Placeholders: {0} {1} ... (matched with I18n.t args)
+# Values are double-quoted on purpose: a bare ": " inside a YAML plain scalar
+# would be parsed as a mapping separator.
+# Note: @ApiName values must be compile-time constants and are NOT translated
+#       here (see SoysPayTexts).
+# ============================================================
+
+# ---------- Menu / channel display name ----------
+soyspay.menu.module: "Payments"
+soyspay.menu.order: "Payment Orders"
+soyspay.channel.mock: "Mock payment (development)"
+
+# ---------- Create / query (customer side) ----------
+soyspay.err.body-empty: "Request body is empty"
+soyspay.err.payee-empty: "Payee must not be empty"
+soyspay.err.amount-empty: "Amount must not be empty"
+soyspay.err.amount-format: "Invalid amount format, a number (CNY) is required"
+soyspay.err.amount-positive: "Amount must be greater than 0"
+soyspay.err.order-create-failed: "Failed to create order"
+soyspay.err.channel-not-enabled: "Payment channel is not enabled: {0}"
+soyspay.ok.order-created: "Order created, please scan to pay"
+
+# ---------- Order common ----------
+soyspay.err.order-not-found: "Order not found"
+soyspay.err.order-no-missing: "Order number is missing"
+soyspay.err.order-no-empty: "Order number must not be empty"
+soyspay.err.status-not-payable: "Order cannot be paid in current status: {0}"
+soyspay.err.pay-confirm-failed: "Payment confirmation failed: invalid order status"
+
+# ---------- Notify ----------
+soyspay.err.channel-missing: "Channel is not enabled or does not exist: {0}"
+soyspay.err.notify-verify: "Notify signature verification failed"
+soyspay.err.notify-not-paid: "Channel notify is not a payment success"
+soyspay.err.notify-channel-mismatch: "Notify channel does not match order channel"
+soyspay.err.notify-amount-mismatch: "Notify amount does not match order amount"
+soyspay.err.notify-check-failed: "Notify check failed"
+soyspay.err.channel-returned-unpaid: "Channel returned unpaid"
+soyspay.ok.notify-duplicate: "Duplicate notify, already processed"
+soyspay.ok.paid: "Payment successful"
+
+# ---------- ERP order management ----------
+soyspay.err.order-paid-cannot-close: "Order already paid and cannot be closed"
+soyspay.ok.order-already-closed: "Order is already closed"
+soyspay.ok.close-success: "Order closed"
+soyspay.err.close-failed: "Close failed: order status is not closable"
+soyspay.ok.order-terminal-skip: "Order is already in a terminal status ({0}), no sync needed"
+soyspay.err.order-channel-missing: "Order channel is not enabled or does not exist: {0}"
+soyspay.err.channel-no-query: "This channel does not support active query: {0}"
+soyspay.ok.channel-unpaid: "Channel query result: unpaid"
+soyspay.err.sync-failed: "Sync failed: invalid order status"
+soyspay.ok.sync-success: "Sync successful (channel confirmed payment)"
+
+# ---------- Channel configuration ----------
+soyspay.err.channel-id-empty: "Channel id must not be empty"
+soyspay.err.channel-not-found: "Channel not found: {0}"
+soyspay.err.config-write: "Failed to write config: {0}"
+soyspay.ok.no-change: "No changes"
+soyspay.ok.channel-updated: "Channel config updated and hot-reloaded ({0} changes)"
+
+# ---------- Plugin configuration ----------
+soyspay.err.not-ready: "Plugin is not ready"
+soyspay.err.config-empty: "Config content is empty"
+soyspay.err.config-unknown: "Unknown config file: {0}"
+soyspay.err.config-files-read: "Failed to read config file list: {0}"
+soyspay.err.config-file-missing: "Config file not found, start the plugin once to generate defaults: {0}"
+soyspay.err.config-load: "Failed to read config file: {0}"
+soyspay.err.config-save: "Failed to save config file: {0}"
+soyspay.ok.config-saved: "Saved and hot-reloaded (notify base URL, order expiry and channels applied). Restart the server if plugin-level switches are involved."

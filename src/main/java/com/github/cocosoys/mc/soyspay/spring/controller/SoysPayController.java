@@ -10,6 +10,8 @@ import com.github.cocosoys.mc.soyshttpovermc.annotations.RequestBody;
 import com.github.cocosoys.mc.soyshttpovermc.util.AjaxResult;
 import com.github.cocosoys.mc.soyspay.spring.entity.OrderCreateRequest;
 import com.github.cocosoys.mc.soyspay.spring.service.PayOrderService;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayPerms;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayTexts;
 
 /**
  * SOYSPay 业务端点（控制器层：只做注解映射与委托，业务实现在
@@ -33,28 +35,28 @@ public class SoysPayController {
         this.payOrderService = payOrderService;
     }
 
-    @ApiName("创建收款订单")
-    @ApiPermission("soyspay.order.create")
+    @ApiName(SoysPayTexts.API_ORDER_CREATE)
+    @ApiPermission(SoysPayPerms.ORDER_CREATE)
     @PostMapping("/order/create")
     public AjaxResult create(@RequestBody OrderCreateRequest req) {
         return payOrderService.createOrder(req);
     }
 
-    @ApiName("查询订单状态")
+    @ApiName(SoysPayTexts.API_ORDER_QUERY)
     @Anonymous
     @GetMapping("/order/{orderNo}")
     public AjaxResult query(@PathVariable(name = "orderNo") String orderNo) {
         return payOrderService.queryOrder(orderNo);
     }
 
-    @ApiName("模拟支付（Mock 渠道）")
+    @ApiName(SoysPayTexts.API_MOCK_PAY)
     @Anonymous
     @GetMapping("/mock/pay/{orderNo}")
     public AjaxResult mockPay(@PathVariable(name = "orderNo") String orderNo) {
         return payOrderService.mockPay(orderNo);
     }
 
-    @ApiName("可用支付渠道")
+    @ApiName(SoysPayTexts.API_CHANNELS)
     @Anonymous
     @GetMapping("/channels")
     public AjaxResult channels() {

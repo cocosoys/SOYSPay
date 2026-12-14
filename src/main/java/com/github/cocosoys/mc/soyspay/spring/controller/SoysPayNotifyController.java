@@ -7,6 +7,7 @@ import com.github.cocosoys.mc.soyshttpovermc.annotations.PostMapping;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.RequestBody;
 import com.github.cocosoys.mc.soyshttpovermc.util.AjaxResult;
 import com.github.cocosoys.mc.soyspay.spring.service.PayOrderService;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayTexts;
 
 /**
  * 支付渠道异步回调端点（控制器层：只做映射与委托）。
@@ -23,7 +24,7 @@ public class SoysPayNotifyController {
         this.payOrderService = payOrderService;
     }
 
-    @ApiName("渠道异步回调")
+    @ApiName(SoysPayTexts.API_NOTIFY)
     @Anonymous
     @PostMapping("/notify/{channel}")
     public AjaxResult notifyChannel(@PathVariable(name = "channel") String channel,

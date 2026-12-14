@@ -24,6 +24,11 @@ public class PayOrderVo {
     private String status;
     /** 下单时间戳（ms）。 */
     private long createdAt;
+    /**
+     * 订单有效期（秒）：由后端按 config.yml 的 {@code order.expire-seconds} 下发，
+     * 客户端据此渲染倒计时/进度条，不再各自写死 600。
+     */
+    private int expireSeconds;
     /** 支付成功时间戳（ms）。 */
     private long paidAt;
     /** 付款方标识（渠道回调回写）。 */
@@ -91,6 +96,14 @@ public class PayOrderVo {
 
     public void setCreatedAt(long createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public int getExpireSeconds() {
+        return expireSeconds;
+    }
+
+    public void setExpireSeconds(int expireSeconds) {
+        this.expireSeconds = expireSeconds;
     }
 
     public long getPaidAt() {

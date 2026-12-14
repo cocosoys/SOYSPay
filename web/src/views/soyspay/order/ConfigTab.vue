@@ -34,12 +34,25 @@
         <el-form label-width="170px" label-position="right">
           <el-form-item label="订单有效期(秒)">
             <el-input-number
-              :value="typeof model.order['expire-seconds'] === 'number' ? model.order['expire-seconds'] : 600"
+              :value="model.order['expire-seconds']"
               :min="60"
               :max="86400"
               :step="60"
+              placeholder="600"
               @change="v => onExpireChange(v)" />
-            <div class="field-hint">收款二维码/订单的过期时间；超时未支付自动失效。默认 600 秒，保存后立即热重载生效。</div>
+            <div class="field-hint">收款二维码/订单的过期时间；超时未支付自动失效。留空按插件内置兜底 600 秒；保存后立即热重载生效，收银台倒计时同步使用该值。</div>
+          </el-form-item>
+        </el-form>
+      </el-card>
+
+      <el-card>
+        <div slot="header">跨域（CORS）</div>
+        <el-form label-width="170px" label-position="right">
+          <el-form-item label="允许来源">
+            <el-input
+              v-model="model.cors['allow-origin']"
+              placeholder="留空 = 仅同源（不写任何 CORS 头）" />
+            <div class="field-hint">可填 *（全放开，仅建议本地联调）或逗号分隔的多个来源，如 https://a.example.com,https://b.example.com。修改后需重启服务器生效。</div>
           </el-form-item>
         </el-form>
       </el-card>
@@ -87,7 +100,8 @@ export default {
       fileId: 'config',
       helpMap: {
         '回调公网基础地址': '聚合商异步回调收币通知的对外可达地址（基本强制 HTTPS 且需公网可达）。留空时框架按网关对外地址自动拼接回调路径。',
-        '订单有效期(秒)': '收款订单/二维码的过期秒数；超时未支付将自动失效，客户端轮询会拿到已过期状态。',
+        '订单有效期(秒)': '收款订单/二维码的过期秒数；超时未支付将自动失效，客户端轮询会拿到已过期状态。该值是收银台倒计时的唯一来源。',
+        '允许来源': '允许跨域访问本插件 API 的来源。留空 = 仅同源（不登记 CORS、不写响应头）；填 * 全放开；多来源用英文逗号分隔。修改后需重启服务器生效。',
         '启用': '是否启用该支付渠道。关闭后下单必须指定其它可用渠道。',
         '显示名': '渠道在管理台与收银台展示的名称。',
         '商户号': '聚合商分配的商户编号，拼预下单参数时使用。',
@@ -112,14 +126,16 @@ export default {
     }
   },
   methods: {
-    // 只保证模板深链访问到的“对象链”存在；缺节也能显示并可补录，绝不臆造标量值
+    // 只保证模板深链访问到的“对象链”存在；缺节也能显示并可补录，绝不臆造标量值。
+    // 用 $set 新增：老配置里没有 cors 段时，直接赋值不是响应式的，输入框会写不进 model。
     ensureSkeleton(d) {
       const ensure = (p, k) => {
-        if (!p[k] || typeof p[k] !== 'object') p[k] = {}
+        if (!p[k] || typeof p[k] !== 'object') this.$set(p, k, {})
         return p[k]
       }
       ensure(d, 'notify')
       ensure(d, 'order')
+      ensure(d, 'cors')
       ensure(d, 'channels')
     },
     onExpireChange(v) {

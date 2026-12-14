@@ -1,0 +1,71 @@
+# ============================================================
+# SOYSPay 语言包（简体中文）
+# 由主插件 SOYSHTTPOverMC 的 I18n 机制加载：
+#   SOYSPay.onEnable → SoysPayI18n.register → I18n.registerLanguageSource(...)
+# key 统一 soyspay. 前缀（合并进主插件默认作用域，避免与主插件/MCERP 键冲突）
+# 占位符：{0} {1} ...（与 I18n.t 的 args 对应）
+# 注意：值统一用双引号包裹 —— 文本里的「: 」在 YAML 纯量中会被解析成映射分隔符。
+# 说明：@ApiName 注解值必须编译期常量，不在本文件内（见 SoysPayTexts）
+# ============================================================
+
+# ---------- 菜单 / 渠道显示名 ----------
+soyspay.menu.module: "收款管理"
+soyspay.menu.order: "收款订单"
+soyspay.channel.mock: "模拟支付（开发联调）"
+
+# ---------- 下单 / 查询（客户侧） ----------
+soyspay.err.body-empty: "请求体为空"
+soyspay.err.payee-empty: "收款方不能为空"
+soyspay.err.amount-empty: "交易额不能为空"
+soyspay.err.amount-format: "交易额格式非法，需为数字（元）"
+soyspay.err.amount-positive: "交易额必须大于 0"
+soyspay.err.order-create-failed: "订单创建失败"
+soyspay.err.channel-not-enabled: "支付渠道未启用：{0}"
+soyspay.ok.order-created: "下单成功，请扫码支付"
+
+# ---------- 订单通用 ----------
+soyspay.err.order-not-found: "订单不存在"
+soyspay.err.order-no-missing: "订单号缺失"
+soyspay.err.order-no-empty: "交易码不能为空"
+soyspay.err.status-not-payable: "订单状态不可支付：{0}"
+soyspay.err.pay-confirm-failed: "支付确认失败：订单状态异常"
+
+# ---------- 回调 ----------
+soyspay.err.channel-missing: "渠道未启用或不存在: {0}"
+soyspay.err.notify-verify: "回调验签失败"
+soyspay.err.notify-not-paid: "渠道通知非支付成功"
+soyspay.err.notify-channel-mismatch: "回调渠道与订单渠道不一致"
+soyspay.err.notify-amount-mismatch: "回调金额与订单金额不一致"
+soyspay.err.notify-check-failed: "回调校验失败"
+soyspay.err.channel-returned-unpaid: "渠道返回未支付"
+soyspay.ok.notify-duplicate: "重复通知，已处理"
+soyspay.ok.paid: "支付成功"
+
+# ---------- ERP 订单管理 ----------
+soyspay.err.order-paid-cannot-close: "订单已支付，无法关单"
+soyspay.ok.order-already-closed: "订单已是关闭状态"
+soyspay.ok.close-success: "关单成功"
+soyspay.err.close-failed: "关单失败：订单状态不可关闭"
+soyspay.ok.order-terminal-skip: "订单已是终态（{0}），无需同步"
+soyspay.err.order-channel-missing: "订单渠道未启用或不存在: {0}"
+soyspay.err.channel-no-query: "该渠道不支持主动查单: {0}"
+soyspay.ok.channel-unpaid: "渠道查询结果：未支付"
+soyspay.err.sync-failed: "同步失败：订单状态异常"
+soyspay.ok.sync-success: "同步成功（渠道确认已支付）"
+
+# ---------- 渠道配置 ----------
+soyspay.err.channel-id-empty: "渠道标识不能为空"
+soyspay.err.channel-not-found: "渠道不存在: {0}"
+soyspay.err.config-write: "配置写入失败: {0}"
+soyspay.ok.no-change: "无变更"
+soyspay.ok.channel-updated: "渠道配置已更新并热重载（{0} 项）"
+
+# ---------- 插件配置 ----------
+soyspay.err.not-ready: "插件尚未就绪"
+soyspay.err.config-empty: "配置内容为空"
+soyspay.err.config-unknown: "未知配置文件: {0}"
+soyspay.err.config-files-read: "配置文件清单读取失败: {0}"
+soyspay.err.config-file-missing: "配置文件不存在，请先启动一次插件生成默认配置: {0}"
+soyspay.err.config-load: "配置文件读取失败: {0}"
+soyspay.err.config-save: "配置文件保存失败: {0}"
+soyspay.ok.config-saved: "已保存并热重载生效（notify 回调地址、订单有效期、渠道配置已应用）。如涉及插件级开关，建议重启服务器确保完全生效。"

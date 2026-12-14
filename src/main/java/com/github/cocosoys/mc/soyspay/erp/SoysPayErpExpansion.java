@@ -4,9 +4,11 @@ import com.github.cocosoys.mc.mcerp.ErpMenus;
 import com.github.cocosoys.mc.mcerp.McerpExpansion;
 import com.github.cocosoys.mc.soyshttpovermc.api.SoysHttpOverMcApi;
 import com.github.cocosoys.mc.soyshttpovermc.web.WebRegistry;
+import com.github.cocosoys.mc.soyspay.i18n.SoysPayI18n;
 import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayAdminController;
 import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayConfigController;
 import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayController;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayPerms;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 
@@ -200,7 +202,7 @@ public final class SoysPayErpExpansion extends McerpExpansion {
 
     @Override
     protected String displayName() {
-        return "收款管理";
+        return SoysPayI18n.t("soyspay.menu.module", "收款管理");
     }
 
     @Override
@@ -215,7 +217,7 @@ public final class SoysPayErpExpansion extends McerpExpansion {
 
     @Override
     protected String permission() {
-        return "soyspay.order.list";
+        return SoysPayPerms.ORDER_LIST;
     }
 
     // ================================================================
@@ -241,11 +243,11 @@ public final class SoysPayErpExpansion extends McerpExpansion {
     @Override
     protected ErpMenus menus() {
         return ErpMenus.create()
-                .menu("order", "收款订单", "list",
+                .menu("order", SoysPayI18n.t("soyspay.menu.order", "收款订单"), "list",
                         SoysPayController.class, SoysPayAdminController.class,
                         SoysPayConfigController.class)
                 .componentFull(LANDING_PAGE)
-                .perms("soyspay.order.list")
+                .perms(SoysPayPerms.ORDER_LIST)
                 .orderNum(90);
     }
 }

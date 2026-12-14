@@ -8,6 +8,8 @@ import com.github.cocosoys.mc.soyshttpovermc.annotations.RequestBody;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.RequestParam;
 import com.github.cocosoys.mc.soyshttpovermc.util.AjaxResult;
 import com.github.cocosoys.mc.soyspay.spring.service.SoysPayConfigService;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayPerms;
+import com.github.cocosoys.mc.soyspay.spring.support.SoysPayTexts;
 
 import java.util.Map;
 
@@ -25,22 +27,22 @@ public class SoysPayConfigController {
         this.configService = configService;
     }
 
-    @ApiName("配置文件清单")
-    @ApiPermission("soyspay.erp.config.list")
+    @ApiName(SoysPayTexts.API_CONFIG_FILES)
+    @ApiPermission(SoysPayPerms.ERP_CONFIG_LIST)
     @GetMapping("/erp/config/files")
     public AjaxResult files() {
         return configService.list();
     }
 
-    @ApiName("配置文件读取")
-    @ApiPermission("soyspay.erp.config.query")
+    @ApiName(SoysPayTexts.API_CONFIG_LOAD)
+    @ApiPermission(SoysPayPerms.ERP_CONFIG_QUERY)
     @GetMapping("/erp/config/load")
     public AjaxResult load(@RequestParam(name = "file", required = true) String file) {
         return configService.load(file);
     }
 
-    @ApiName("配置文件保存")
-    @ApiPermission("soyspay.erp.config.edit")
+    @ApiName(SoysPayTexts.API_CONFIG_SAVE)
+    @ApiPermission(SoysPayPerms.ERP_CONFIG_EDIT)
     @PostMapping("/erp/config/save")
     public AjaxResult save(@RequestParam(name = "file", required = true) String file,
                            @RequestBody Map<String, Object> data) {

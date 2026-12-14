@@ -37,9 +37,8 @@ public class MockAdapter implements ChannelAdapter {
         String channelOrderNo = "MOCK-" + order.getOrderNo();
         // 模拟环境：二维码内容直接指向收银台页（真实渠道应返回其支付页 URL）
         String payUrl = CASHIER_PATH + "?order=" + order.getOrderNo();
-        PrepayResult r = PrepayResult.of(payUrl, channelOrderNo);
-        r.setExpireSeconds(600);
-        return r;
+        // 有效期不在此写死：由 PayOrderServiceImpl 统一从 OrderStore（config.yml 单一来源）注入
+        return PrepayResult.of(payUrl, channelOrderNo);
     }
 
     @Override

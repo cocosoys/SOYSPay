@@ -401,7 +401,7 @@
                         <button id="payBtn" class="pay-btn" type="button">模拟支付</button>
                     </div>
                 </div>
-                <div class="count-row"><span class="countdown" id="countdown">600s</span></div>
+                <div class="count-row"><span class="countdown" id="countdown">--s</span></div>
                 <div class="note" id="note">
                     Mock 渠道：点击“模拟支付”等价于渠道异步回调；真实聚合商接入后，此处将展示支付二维码。
                 </div>
@@ -414,9 +414,8 @@
         const CTX = (typeof window !== 'undefined') ? window.SOYS_CONTEXT : null
         const API = CTX && CTX.apiFullPrefix ? CTX.apiFullPrefix : null
 
-        // 与 config.yml 的 order.expire-seconds 默认值保持一致；
-        // 仅用于倒计时/进度条展示，订单是否过期始终以后端轮询状态为准。
-        const EXPIRE_SECONDS = 600
+        // 订单有效期完全由后端下发（GET /order/{no} 的 expireSeconds，唯一来源 = config.yml）：
+        // 前端不再猜测 600；拿不到有效值时隐藏倒计时，订单是否过期始终以后端 status 为准。
 
         const params = new URLSearchParams(location.search)
         const orderNo = params.get('order')
@@ -449,6 +448,7 @@
         let timer = null
         let countdownTimer = null
         let deadline = 0
+        let totalMs = 0
         let currentStatus = 'LOADING'
 
         function fmt(n) { return (Number(n) || 0).toFixed(2) }
@@ -468,18 +468,34 @@
         }
 
         function renderCountdown() {
-            if (currentStatus !== 'PENDING' || !deadline) { return }
+            if (currentStatus !== 'PENDING' || !deadline || totalMs <= 0) { return }
             const remainMs = Math.max(0, deadline - Date.now())
             const remainSec = Math.ceil(remainMs / 1000)
             els.countdown.textContent = remainSec + 's'
-            els.timeFill.style.width = (remainMs / (EXPIRE_SECONDS * 1000) * 100) + '%'
+            els.timeFill.style.width = (remainMs / totalMs * 100) + '%'
             els.countdown.classList.toggle('urgent', remainSec <= 60)
             if (remainMs <= 0) { stopCountdown() }
         }
 
-        function startCountdown(createdAt) {
+        /**
+         * 启动倒计时：有效期取后端下发值（秒），<=0 视为未配置 → 不显示倒计时/进度条。
+         * @param {number} createdAt 下单时间戳（ms）
+         * @param {number} expireSeconds 后端下发的订单有效期（秒）
+         */
+        function startCountdown(createdAt, expireSeconds) {
             stopCountdown()
-            deadline = (Number(createdAt) || Date.now()) + EXPIRE_SECONDS * 1000
+            const sec = Number(expireSeconds) || 0
+            if (sec <= 0) {
+                totalMs = 0
+                deadline = 0
+                els.countdown.textContent = '--s'
+                els.countdown.style.display = 'none'
+                els.timeFill.style.width = '0%'
+                return
+            }
+            els.countdown.style.display = ''
+            totalMs = sec * 1000
+            deadline = (Number(createdAt) || Date.now()) + totalMs
             renderCountdown()
             countdownTimer = setInterval(renderCountdown, 1000)
         }
@@ -509,7 +525,8 @@
                 els.qrSub.textContent = s === 'EXPIRED' ? 'ORDER EXPIRED' : 'ORDER CLOSED'
                 els.payBtn.disabled = true
             } else if (s === 'PENDING') {
-                els.countdown.style.display = ''
+                // 有效值未知（后端未下发）时不显示倒计时，避免每次轮询闪过 "--s"
+                els.countdown.style.display = totalMs > 0 ? '' : 'none'
                 els.countdown.classList.remove('urgent')
                 els.qr.classList.remove('paid', 'expired')
                 els.qrLabel.textContent = '二维码占位'
@@ -555,7 +572,7 @@
                     '<div>交易码 <b class="num">' + escapeHtml(d.orderNo) + '</b></div>'
                 setStatus(d.status)
                 if (d.status === 'PENDING') {
-                    startCountdown(d.createdAt)
+                    startCountdown(d.createdAt, d.expireSeconds)
                 }
                 if (d.status === 'PAID') stopPolling()
             } catch (e) {
