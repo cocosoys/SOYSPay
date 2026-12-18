@@ -15,6 +15,10 @@ soyspay.menu.module: "Payments"
 soyspay.menu.order: "Payment Orders"
 soyspay.channel.mock: "Mock payment (development)"
 
+# ---------- Declared page descriptions (/soyshttp pages) ----------
+soyspay.page.shop-entry: "Customer entry (enter trade code)"
+soyspay.page.pay: "Customer checkout (scan to pay, ?order=trade code)"
+
 # ---------- Create / query (customer side) ----------
 soyspay.err.body-empty: "Request body is empty"
 soyspay.err.payee-empty: "Payee must not be empty"

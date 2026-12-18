@@ -160,6 +160,16 @@ public final class SoysPayErpExpansion extends McerpExpansion {
             // 键 = /web/plugins/<第 3 段>/... 的第 3 段，见 WebRegistry.ownerOf()
             a.getWebPage().setIndexRule(ERP_NAMESPACE, true, "index");
             a.getWebPage().setSpaFallback(ERP_NAMESPACE, true);
+            // 与父类 registerPages()（SOYSHTTPOverMC 1.5.2+）流程对齐：目录托管与 SPA 回退之后
+            // 调用扩展声明页钩子。MCERP 1.5.2（ErpDeclaredPages / McErpHostExpansion）把 ERP 模块页
+            // 归口各模块插件在自己的 registerDeclaredPages() 中申报，本类继承了父类空实现，当前不申报——
+            // ERP 页面位于 /web/plugins/SOYSPay-ERP（proxy=true 自定义命名空间），不在 owner
+            // （插件名 SOYSPay）的 /web/plugins/SOYSPay 命名空间内；框架
+            // WebRegistry.declarePage() 对以 /web/plugins/ 开头且不落在本 owner 命名空间的 route
+            // 按“越界命名空间”拒绝（返回 null + warn），因此 ERP 的 SPA 路由
+            // /web/plugins/SOYSPay-ERP/soyspayerp/order 暂不能经 declarePage 申报。
+            // 物理登记项（erp-dist 下的 index.html 等）不受影响，/soyshttp pages all 照常列出。
+            registerDeclaredPages();
             return true;
         } catch (Exception ex) {
             Bukkit.getLogger().warning("[SOYSPay] ERP 页面托管失败（" + ERP_NAMESPACE + "）: " + ex.getMessage());

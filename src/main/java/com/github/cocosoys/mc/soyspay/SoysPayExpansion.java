@@ -4,6 +4,7 @@ import com.github.cocosoys.mc.soyshttpovermc.api.SoysExpansion;
 import com.github.cocosoys.mc.soyshttpovermc.api.SoysHttpOverMcApi;
 import com.github.cocosoys.mc.soyspay.channel.ChannelContext;
 import com.github.cocosoys.mc.soyspay.channel.ChannelManager;
+import com.github.cocosoys.mc.soyspay.i18n.SoysPayI18n;
 import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayAdminController;
 import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayController;
 import com.github.cocosoys.mc.soyspay.spring.controller.SoysPayNotifyController;
@@ -68,6 +69,31 @@ public final class SoysPayExpansion extends SoysExpansion {
     @Override
     protected String resourceRoot() {
         return "dist";
+    }
+
+    /**
+     * 扩展声明页（SOYSHTTPOverMC 1.5.2+）：向框架自声明本插件可打开的页面，
+     * 供管理命令 {@code /soyshttp pages}（默认视图只列声明页）检索展示。
+     *
+     * <p>客户侧两页是 {@code dist/} 下的物理文件，由父类 {@code registerPages()} 在
+     * 目录托管与 SPA 回退声明之后回调本钩子；owner 与 {@code expansion:soyspay}
+     * tag 由父类 {@code declarePage(route, description)} 自动附带，卸载由父类
+     * {@code unregisterPages()} 按 tag 统一清理，本类无需写注销逻辑。</p>
+     *
+     * <p>声明页只负责“列出可打开页面”，不参与内容伺服/缓存/权限判定，也不改变
+     * 实际访问路径（真实可访问仍由 dist 物理登记 + SPA 回退决定）。</p>
+     *
+     * <p><b>ERP 命名空间说明</b>：{@code /web/plugins/SOYSPay-ERP} 是代理托管
+     * （proxy=true）的自定义命名空间，不在本插件 owner 命名空间
+     * {@code /web/plugins/SOYSPay} 之内；框架 {@code WebRegistry.declarePage()}
+     * 对以 {@code /web/plugins/} 开头且不落在本 owner 命名空间的 route 会按
+     * “越界命名空间”拒绝（返回 null + warn），因此 ERP 的 SPA 路由暂无法在此申报，
+     * 见 {@code SoysPayErpExpansion#registerPages()} 的注释。</p>
+     */
+    @Override
+    protected void registerDeclaredPages() {
+        declarePage("/index.html", SoysPayI18n.t("soyspay.page.shop-entry", "客户侧客户入口（输入交易码）"));
+        declarePage("/pay.html", SoysPayI18n.t("soyspay.page.pay", "客户侧扫码收银台（?order=交易码）"));
     }
 
     /**

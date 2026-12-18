@@ -13,6 +13,10 @@ soyspay.menu.module: "收款管理"
 soyspay.menu.order: "收款订单"
 soyspay.channel.mock: "模拟支付（开发联调）"
 
+# ---------- 扩展声明页说明（/soyshttp pages 展示） ----------
+soyspay.page.shop-entry: "客户侧客户入口（输入交易码）"
+soyspay.page.pay: "客户侧扫码收银台（?order=交易码）"
+
 # ---------- 下单 / 查询（客户侧） ----------
 soyspay.err.body-empty: "请求体为空"
 soyspay.err.payee-empty: "收款方不能为空"
